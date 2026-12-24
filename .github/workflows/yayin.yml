@@ -79,7 +79,8 @@ jobs:
             if [ "$kod" = 67 ]; then echo "::error::FTP kullanıcı adı ya da şifresi yanlış (FTP_USERNAME, FTP_PASSWORD)."; exit 1; fi
             sleep 15
           done
-          echo "::error::FTP sunucusu cevap vermiyor (curl hata $kod)."; exit 1
+          acik=""; for p in 21 80 443; do if timeout 8 bash -c "</dev/tcp/$FTP_SERVER/$p" 2>/dev/null; then acik="$acik $p"; fi; done
+          echo "::error::FTP sunucusu cevap vermiyor (curl hata $kod). Bağlanılabilen portlar:${acik:- yok}. 21 yoksa barındırma firmasının güvenlik duvarına bakın."; exit 1
 
       - name: lftp kur
         if: steps.hazir.outputs.evet == 'true'
