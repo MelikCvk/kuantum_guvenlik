@@ -30,7 +30,7 @@
             <aside class="ozet"><h2>Özet</h2><partial name="_Ozet" model="o" />
                 @if (Model.Kupon.Length > 0 && Model.KuponHatasi is null) { <form method="post" asp-page-handler="Kupon" class="kuponlu"><span>@Ikon.Al("kupon")<b>@Model.Kupon</b> uygulandı</span><button class="dugme sessiz">Kaldır</button></form> }
                 else { <details open="@(Model.KuponHatasi is not null)"><summary>Kupon kodum var</summary><form method="post" asp-page-handler="Kupon" class="satir kupon"><label>Kupon kodu<input name="kod" value="@Model.Kupon" maxlength="30" autocapitalize="characters" autocomplete="off"></label><button class="dugme ikincil">Uygula</button></form>@if (Model.KuponHatasi is { } kh) { <p class="uyari" role="alert">@kh</p> }</details> }
-                @if (!Model.SiparisAlinabilir) { <p class="uyari">Şu an siteden sipariş alamıyoruz. @(a.Telefon.Length > 0 ? $"Bizi {a.Telefon} numarasından arayabilirsiniz." : "")</p> }
+                @if (!Model.SiparisAlinabilir) { <p class="uyari">Şu an siteden sipariş alamıyoruz.@if (a.Telefon.Length > 0) { <text> Sipariş için <a href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon"><span>bizi arayın</span></a>.</text> }</p> }
                 else if (o.Sorunlu) { <p class="uyari">Devam etmek için stok uyarılarını giderin.</p> }
                 else { <a class="dugme tam" href="/siparis-ver">Siparişe geç</a> }
                 @if (a.UcretsizKargo > o.AraToplam && o.Kargo > 0) { <p class="soluk">@Bicim.Tl(a.UcretsizKargo - o.AraToplam) daha eklerseniz kargo ücretsiz.</p> }

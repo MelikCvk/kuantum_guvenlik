@@ -42,7 +42,7 @@
             <a class="logo" href="/">@if (a.Logo.Length > 0) { <img src="/g/@a.Logo" alt="@a.SiteAdi"> } else { <img src="~/uygulama/logo.png" asp-append-version="true" alt="@a.SiteAdi" width="706" height="220"> }</a>
             <form class="ara" action="/urunler" role="search"><input type="search" name="ara" value="@Context.Request.Query["ara"]" placeholder="Ürün ara" aria-label="Ürün ara"><button aria-label="Ara">@Ikon.Al("ara")</button></form>
             <nav class="araclar" aria-label="Hesap ve sepet">
-                @if (a.Telefon.Length > 0) { <a class="genis" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")<span>@a.Telefon</span></a> }
+                @if (a.Telefon.Length > 0) { <a class="genis" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a> }
                 <a class="orta" href="/uyelik" aria-current="@Etkin("/uyelik")">@Ikon.Al("hesap")<span>@(uye is null ? "Giriş yap" : "Hesabım")</span></a>
                 <a class="orta" href="/sepet" aria-current="@Etkin("/sepet")">@Ikon.Al("sepet")<span>Sepet</span> @if (adet > 0) { <b>@adet</b> }</a>
             </nav>
@@ -51,7 +51,7 @@
                     <a class="tam" href="/hizmet-talebi">@Ikon.Al("kesif")Ücretsiz keşif isteyin</a>
                     <a href="/urunler">Bütün ürünler</a>@foreach (var k in Katalog.Kategoriler()) { <a href="/kategori/@k.Slug">@k.Ad</a> }
                     <a href="/siparis-takip">Sipariş takibi</a><a href="/uyelik">@(uye is null ? "Giriş yap" : "Hesabım")</a><a href="/rehber">Rehber</a><a href="/iletisim">İletişim</a>
-                    @if (a.Telefon.Length > 0) { <a class="tam" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")@a.Telefon</a> }
+                    @if (a.Telefon.Length > 0) { <a class="tam" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a> }
                 </nav></details>
         </div>
         <nav class="menu" aria-label="Ana menü"><div class="kap">
@@ -70,7 +70,7 @@
                 <p class="dugmeler">@if (wa is not null) { <a class="dugme cizgili" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp</a> } @if (a.Instagram.StartsWith("https://")) { <a class="dugme cizgili" href="@a.Instagram" rel="noopener">@Ikon.Al("resim")Instagram</a> }</p></div>
             <nav aria-label="Alışveriş"><h2>Alışveriş</h2><a href="/urunler">Bütün ürünler</a><a href="/siparis-takip">Sipariş takibi</a><a href="/uyelik">Hesabım</a><a href="/hizmet-talebi">Keşif ve montaj</a><a href="/rehber">Rehber</a></nav>
             <nav aria-label="Bilgi"><h2>Bilgi</h2>@foreach (var p in SayfaDeposu.Menu()) { <a href="/sayfa/@p.Slug">@p.Baslik</a> }</nav>
-            <div><h2>İletişim</h2>@if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")">@a.Telefon</a> }
+            <div><h2>İletişim</h2>@if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon"><span>Arayın</span></a> }
                 @if (a.Eposta.Length > 0) { <a href="mailto:@a.Eposta">@a.Eposta</a> } @if (a.Facebook.StartsWith("https://")) { <a href="@a.Facebook" rel="noopener">Facebook</a> } <a href="/iletisim">Bütün iletişim bilgileri</a>@if (a.CalismaSaatleri.Length > 0) { <p>@a.CalismaSaatleri</p> }</div>
         </div>
     </footer>

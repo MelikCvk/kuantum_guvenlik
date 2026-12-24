@@ -74,4 +74,4 @@
         <section class="kap bolum sorular"><h2 class="iri">Sık sorulanlar</h2><div>@foreach (var (h, m) in SiteAyari.Satirlar(a.Sorular)) { <details name="soru"><summary>@h</summary><p>@m</p></details> }</div></section>
     }
 }
-<section class="son"><div class="kap"><h2>Kaç kamera gerektiğini birlikte belirleyelim</h2><p class="dugmeler"><a class="dugme iri" href="/hizmet-talebi">Ücretsiz keşif isteyin</a>@if (a.Telefon.Length > 0) { <a class="dugme iri cizgili" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")@a.Telefon</a> }</p></div></section>
+<section class="son"><div class="kap"><h2>Kaç kamera gerektiğini birlikte belirleyelim</h2><p class="dugmeler"><a class="dugme iri" href="/hizmet-talebi">Ücretsiz keşif isteyin</a>@if (a.Telefon.Length > 0) { <a class="dugme iri cizgili" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a> }</p></div></section>

@@ -22,7 +22,7 @@
             else if (u.FiyatSor || u.Stok <= 0)
             {
                 <p class="stok">@(u.FiyatSor ? "Güncel fiyat ve teslim süresi için bize yazın ya da arayın." : "Stok ve teslim süresi için bize yazın ya da arayın.")</p>
-                <p class="dugmeler">@if (wa is not null) { <a class="dugme iri" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan sorun</a> }@if (a.Telefon.Length > 0) { <a class="dugme iri cizgili" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")Arayın</a> }</p>
+                <p class="dugmeler">@if (wa is not null) { <a class="dugme iri" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan sorun</a> }@if (a.Telefon.Length > 0) { <a class="dugme iri cizgili" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a> }</p>
             }
             else
             {

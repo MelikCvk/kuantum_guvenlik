@@ -8,7 +8,7 @@
         <div class="yanbilgi"><h1>Keşif, montaj ve servis</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
             <img src="~/gorsel/kamera.webp" asp-append-version="true" alt="" width="560" height="420">
             <ol class="yapilis"><li>Formu doldurursunuz</li><li>Arayıp gün ve saati belirleriz</li><li>Yerinizi görür, kamera noktalarını ve fiyatı söyleriz</li></ol>
-            @if (a.Telefon.Length > 0) { <p>Aramak isterseniz: <a href="tel:@a.Telefon.Replace(" ", "")"><b>@a.Telefon</b></a></p> }</div>
+            @if (a.Telefon.Length > 0) { <p><a class="dugme cizgili" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a></p> }</div>
         <form method="post" enctype="multipart/form-data" class="form kart-form" data-tek>
             <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
             <fieldset><legend>Ne istiyorsunuz?</legend><div class="secimler">@foreach (var (k, v) in Talep.Turler) { <label class="onay kutu"><input type="radio" name="F.Tur" value="@k" checked="@(Model.F.Tur == k)">@v</label> }</div></fieldset>

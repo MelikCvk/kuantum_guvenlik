@@ -82,6 +82,9 @@
     s.addEventListener("change", ayarla); ayarla();
   });
 
+  // “Arayın”: dokununca numara görünür, telefonda arama ekranı da açılır
+  $("[data-numara]").forEach(a => a.addEventListener("click", () => { $("span", a)[0].textContent = a.dataset.numara; }));
+
   // Telefon tarayıcısındaki site menüsü: dışarı dokununca ya da Escape ile kapanır
   const mm = $(".mobil-menu")[0];
   if (mm) {
