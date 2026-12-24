@@ -1,6 +1,6 @@
 @page
 @model ExcelModel
-@{ ViewData["Baslik"] = "Excel ile ürün yükle"; }
+@{ ViewData["Geri"] = "urunler|Ürünler"; ViewData["Baslik"] = "Excel ile ürün yükle"; }
 @if (Model.Hatalar.Count > 0) { <div class="uyari" role="alert"><p><b>Hiçbir ürün değişmedi.</b> Şunları düzeltip yeniden yükleyin:</p><ul>@foreach (var h in Model.Hatalar.Take(30)) { <li>@h</li> }</ul>@if (Model.Hatalar.Count > 30) { <p>Ve @(Model.Hatalar.Count - 30) hata daha.</p> }</div> }
 <div class="kutular"><section class="kart dolu"><h2>1. Listeyi indirin</h2><p>Gerçek ürünleriniz dolu gelir. Hiç ürün yoksa boş şablon olarak kullanın.</p><a class="dugme cizgili" href="?handler=Indir">@Ikon.Al("indir")Excel dosyasını indir</a></section>
 <section class="kart dolu"><h2>2. Düzenleyip yükleyin</h2><p>Ürün kodu aynı olan ürün güncellenir, yeni kodlar eklenir. Dosyadan çıkardığınız ürün silinmez.</p><form method="post" enctype="multipart/form-data" class="form" data-tek><label>Excel dosyası (.xlsx)<input type="file" name="dosya" accept=".xlsx" required></label><button class="dugme">Yükle</button></form></section></div>

@@ -39,6 +39,22 @@ public class SecenekVeKuponTestleri : IDisposable
     }
 
     [Fact]
+    public void Hic_stok_girilmemis_urun_azalan_sayilmaz_satilip_biten_sayilir()
+    {
+        var bos = _o.Urun(stok: 0); var biten = _o.Urun(stok: 1); _o.Urun(stok: 50);
+        Assert.Equal(1, _o.Siparisler.Ozetle(3).AzalanStok);
+        Assert.NotNull(Ver([new(biten.Id, 1, false)], 1100_00, "a").Siparis);
+        Assert.Equal(1, _o.Siparisler.Ozetle(3).AzalanStok);
+        Assert.Equal(biten.Id, Assert.Single(_o.Katalog.PanelSayfasi("", null, "azalan", 3, 1, 30).Liste).Id);
+        var (l, toplam) = _o.Katalog.PanelSayfasi("isikli", _o.Kat, "", 3, 2, 2);
+        Assert.Equal((3, bos.Id), (toplam, Assert.Single(l).Id)); Assert.Equal((3, 0, 1), _o.Katalog.Sayilar());
+    }
+
+    [Fact]
+    public void Ana_sayfa_bolumlerinin_hepsi_ayarda_secilebilir() =>
+        Assert.Equal(new SiteAyari().BolumSirasi.Split('\n').Order(), SiteAyari.AnaBolumler.Keys.Order());
+
+    [Fact]
     public void Baska_urunun_secenegi_kabul_edilmez()
     {
         var u = Secenekli(); var v = _o.Urun(fiyat: 9000_00);

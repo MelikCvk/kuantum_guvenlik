@@ -1,6 +1,6 @@
 @page "{slug?}"
 @model PanelSayfaModel
-@{ ViewData["Baslik"] = Model.S.Slug.Length > 0 ? Model.S.Baslik : "Yeni sayfa"; }
+@{ ViewData["Geri"] = "sayfalar|Sayfalar"; ViewData["Baslik"] = Model.S.Slug.Length > 0 ? Model.S.Baslik : "Yeni sayfa"; }
 <form method="post" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
 <div class="yan"><label>Başlık<input asp-for="S.Baslik" maxlength="120" required></label><label>Sıra<input asp-for="S.Sira" type="number"></label></div>
 <label>Metin <small>“## ” başlık, “- ” madde yapar</small><textarea asp-for="S.Icerik" rows="22"></textarea></label>

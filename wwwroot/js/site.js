@@ -86,29 +86,30 @@
   const md = $("[data-menu]")[0];
   if (md) {
     const ayarla = a => { document.body.classList.toggle("menu-acik", a); md.setAttribute("aria-expanded", a); if (a) $(".yan-menu a")[1]?.focus(); };
-    md.addEventListener("click", e => { e.stopPropagation(); ayarla(true); });
+    md.addEventListener("click", e => { e.stopPropagation(); ayarla(!document.body.classList.contains("menu-acik")); });
+    $("[data-menu-kapat]").forEach(b => b.addEventListener("click", () => { ayarla(false); md.focus(); }));
     document.addEventListener("click", e => { if (!e.target.closest(".yan-menu")) ayarla(false); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") { ayarla(false); md.focus(); } });
   }
 
   // Satır eklenip silinen formlar (teklif kalemleri, ürün seçenekleri)
   $("[data-satirlar]").forEach(k => {
-    const f = k.closest("form"), toplam = $("[data-toplam]", f)[0];
+    const f = k.closest("fieldset, details, form"), toplam = $("[data-toplam]", f)[0];
     const sayi = s => { s = s.replace(/[^\d.,]/g, ""); const i = Math.max(s.lastIndexOf(","), s.lastIndexOf(".")); return i >= 0 && s.length - i - 1 <= 2 ? +(s.slice(0, i).replace(/[.,]/g, "") + "." + s.slice(i + 1)) : +s.replace(/[.,]/g, ""); };
     const hesap = () => {
       if (!toplam) return;
       let t = 0; for (const r of k.children) t += sayi($("[name=kFiyat]", r)[0].value) * (+$("[name=kAdet]", r)[0].value || 0);
-      toplam.textContent = "Toplam " + (t - sayi(f.elements.Iskonto.value)).toLocaleString("tr-TR") + " TL";
+      toplam.textContent = "Toplam " + (t - sayi($("[name=Iskonto]", f)[0].value)).toLocaleString("tr-TR") + " TL";
     };
     $("[data-satir-ekle]", f).forEach(b => b.addEventListener("click", () => {
       const y = k.lastElementChild.cloneNode(true);
-      $("input", y).forEach(i => i.value = i.name === "kAdet" ? "1" : i.name === "sId" || i.name === "sEski" ? "0" : "");
+      $("input, textarea", y).forEach(i => i.value = i.name === "kAdet" ? "1" : i.name === "sId" || i.name === "sEski" ? "0" : "");
       k.append(y); $("input:not([type=hidden])", y)[0].focus();
     }));
     k.addEventListener("click", e => {
       const b = e.target.closest("[data-satir-sil]"); if (!b) return;
       const r = b.closest(".satirli");
-      if (k.children.length > 1) r.remove(); else $("input:not([type=hidden])", r).forEach(i => i.value = "");
+      if (k.children.length > 1) r.remove(); else $("input:not([type=hidden]), textarea", r).forEach(i => i.value = "");
       hesap();
     });
     f.addEventListener("input", e => {
@@ -120,6 +121,17 @@
     });
     hesap();
   });
+
+  // Ana sayfa bölümlerinin sırası
+  $("[data-siralama]").forEach(k => k.addEventListener("click", e => {
+    const b = e.target.closest("[data-tasi]"); if (!b) return;
+    const s = b.closest("li"), h = b.dataset.tasi < 0 ? s.previousElementSibling : s.nextElementSibling;
+    if (h) { b.dataset.tasi < 0 ? h.before(s) : h.after(s); b.focus(); }
+  }));
+  $("[data-gonder]").forEach(s => s.addEventListener("change", () => s.form.requestSubmit()));
+  $("[data-sec]").forEach(i => i.addEventListener("focus", () => i.select()));
+  // Kapalı bölümde kalan hatalı kutu görünsün
+  document.addEventListener("invalid", e => { const d = e.target.closest("details:not([open])"); if (d) d.open = true; }, true);
 
   // Satış grafiği ipucu
   $("[data-grafik]").forEach(k => {

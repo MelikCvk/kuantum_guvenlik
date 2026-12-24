@@ -1,0 +1,2 @@
+@model Urun
+<span class="kucuk-gorsel">@if (Model.Kapak is { } g) { <img src="/g/@g" alt="" loading="lazy"> } else { <partial name="_Simge" model="Model.Ikon" /> }</span>

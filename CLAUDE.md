@@ -6,7 +6,7 @@ ASP.NET Core 10 Razor Pages + SQLite (Dapper). Ayrıntı: README.md. Yanıtlar k
 - Para kuruş (`long`), zaman UTC ms. Tutarlar yalnızca sunucuda hesaplanır (`Services/Sepet.cs`, `SiparisDeposu.cs`).
 - Ürün fiyatı üç türlü: TL (`Fiyat`), dolar listesi (`DolarFiyat`, sent, KDV hariç; `Fiyat` bundan `Katalog.TlFiyat` ile hesaplanır), `FiyatSor` (`Fiyat` anlamsızdır, gösterilmez).
 - `Kaynak/dahua-2023.zip` ilk açılışta bir kez aktarılır (`Services/UrunPaketi.cs`); her fotoğraf yalnızca kendi ürününe aittir, eşleşme testle korunur.
-- Yeni ayar: `Models/SiteAyari.cs` içine `[Display(GroupName, Name)]` ile özellik ekle; ayarlar sayfası kendiliğinden gösterir.
+- Yeni ayar: `Models/SiteAyari.cs` içine `[Display(GroupName, Name)]` ile özellik ekle; ayarlar sayfası kendiliğinden gösterir. Yeni kart başlatacaksa `Kartlar` sözlüğüne de yaz. Kurulum adımları `Pages/Yonetim/Index.cshtml` içindeki `adimlar` dizisidir.
 - Şema: `Veritabani.Adimlar` sonuna yeni adım ekle, yayındaki adımı değiştirme.
 - Dekont ve talep fotoğrafı `App_Data/ozel`'de, yalnızca yöneticiye açık. Satır içi stil/betik yok (CSP).
 - Razor'da harfe bitişik `@if` kod olarak çalışmaz, metin olarak görünür; önüne boşluk koy.

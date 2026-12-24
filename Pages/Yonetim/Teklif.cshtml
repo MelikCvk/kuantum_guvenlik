@@ -1,6 +1,6 @@
 @page "{id:long?}"
 @model PanelTeklifModel
-@{ var t = Model.T; ViewData["Baslik"] = t.Id == 0 ? "Yeni teklif" : "Teklif " + t.No; var satirlar = Model.Kalemler.Concat(Enumerable.Repeat(("", "1", ""), Model.Kalemler.Count == 0 ? 3 : 1)); }
+@{ var t = Model.T; ViewData["Geri"] = "teklifler|Teklifler"; ViewData["Baslik"] = t.Id == 0 ? "Yeni teklif" : "Teklif " + t.No; var satirlar = Model.Kalemler.Concat(Enumerable.Repeat(("", "1", ""), Model.Kalemler.Count == 0 ? 3 : 1)); }
 @if (t.Id > 0) { <p><span class="durum @Teklif.Renk(t.Durum)">@Teklif.Adlar[t.Durum]</span> @if (t.Yanit is { } y) { <span class="soluk">@Saat.Yaz(y)</span> }</p>
 <div class="dugmeler">@if (t.Durum != "taslak") { <button type="button" class="dugme cizgili" data-kopyala="@Model.Baglanti">Bağlantıyı kopyala</button> @if (new SiteAyari { WhatsApp = t.Telefon }.WhatsAppBaglantisi($"Merhaba {t.AdSoyad}, teklifiniz hazır: {Model.Baglanti}") is { } wa) { <a class="dugme" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan yolla</a> } }<a class="dugme cizgili" href="/teklif/@t.No/pdf" target="_blank">@Ikon.Al("indir")PDF</a></div> }
 @if (!Model.Duzenlenebilir) { <p class="bilgi">Müşteri yanıtladığı için bu teklif değiştirilemez.</p><ul class="kalemler kart dolu">@foreach (var k in t.KalemListesi) { <li><span>@k.Adet × @k.Ad</span><span>@Bicim.Tl(k.Fiyat * k.Adet)</span></li> }<li><b>Toplam</b><b>@Bicim.Tl(t.Toplam)</b></li></ul> }

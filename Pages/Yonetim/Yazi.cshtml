@@ -1,6 +1,6 @@
 @page "{id:long?}"
 @model PanelYaziModel
-@{ var y = Model.Y; ViewData["Baslik"] = y.Id == 0 ? "Yeni yazı" : y.Baslik; }
+@{ var y = Model.Y; ViewData["Geri"] = "yazilar|Yazılar"; ViewData["Baslik"] = y.Id == 0 ? "Yeni yazı" : y.Baslik; }
 <form method="post" enctype="multipart/form-data" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
 <label>Başlık<input asp-for="Y.Baslik" maxlength="140" required></label><label>Özet <small>listede ve Google’da görünür</small><textarea asp-for="Y.Ozet" rows="2" maxlength="300" required></textarea></label>
 <label>Yazı <small>“## ” başlık, “- ” madde yapar</small><textarea asp-for="Y.Icerik" rows="18" required></textarea></label>

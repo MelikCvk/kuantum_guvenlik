@@ -155,12 +155,12 @@ public sealed class SiparisDeposu(Veritabani db, Katalog katalog, TimeProvider z
     {
         var z = zaman.Ms();
         using var b = db.Ac();
-        return b.QuerySingle<Ozet>("""
+        return b.QuerySingle<Ozet>($"""
             SELECT (SELECT COUNT(*) FROM Siparis WHERE Durum = 'dekont') OnayBekleyen,
                    (SELECT COUNT(*) FROM Siparis WHERE Durum = 'bekliyor') OdemeBekleyen,
                    (SELECT COUNT(*) FROM Siparis WHERE Durum IN ('onaylandi', 'hazirlaniyor')) Hazirlanacak,
                    (SELECT COUNT(*) FROM Talep WHERE Durum = 'yeni') YeniTalep,
-                   (SELECT COUNT(*) FROM Urun WHERE Aktif = 1 AND Ornek = 0 AND Stok <= @azStok) AzalanStok,
+                   (SELECT COUNT(*) FROM Urun WHERE {Katalog.AzalanKosulu}) AzalanStok,
                    (SELECT COALESCE(SUM(Toplam), 0) FROM Siparis WHERE Olusturma >= @gun AND Durum IN ('onaylandi','hazirlaniyor','kargoda','montaj','tamamlandi')) Bugun,
                    (SELECT COALESCE(SUM(Toplam), 0) FROM Siparis WHERE Olusturma >= @ay AND Durum IN ('onaylandi','hazirlaniyor','kargoda','montaj','tamamlandi')) BuAy
             """, new { azStok, gun = Saat.GunBasi(z), ay = Saat.AyBasi(z) });

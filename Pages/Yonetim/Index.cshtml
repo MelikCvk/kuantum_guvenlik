@@ -1,39 +1,75 @@
 @page
+@model PanelOzetModel
 @inject SiparisDeposu Siparisler
 @inject BankaDeposu Bankalar
 @inject TakvimDeposu Takvim
 @{
-    ViewData["Baslik"] = "Özet"; var a = AyarDeposu.Oku(); var o = Siparisler.Ozetle(a.AzStok); var urunler = Katalog.PanelListesi(null, null, false, 0);
-    var adimlar = new (string Ad, string Yol, bool Tamam)[]
+    ViewData["Baslik"] = "Özet"; var a = AyarDeposu.Oku(); var o = Siparisler.Ozetle(a.AzStok); var say = Katalog.Sayilar(); var yonetici = User.Rol() == Roller.Yonetici;
+    bool Izin(string bolum) => Roller.Izinli(User.Rol(), "/yonetim/" + bolum);
+    // Yol: gidilecek sayfa; Bitir: tek dokunuşla biten adımın düğmesi (Yol boşsa asıl düğme budur)
+    var adimlar = new (string Anahtar, string Ad, string Neden, string Yol, string Dugme, string? Bitir, string? Sor, bool Tamam)[]
     {
-        ("Firma unvanı, telefon, e-posta ve adres", "/yonetim/ayarlar?bolum=Firma", a.Unvan.Length > 0 && a.Telefon.Length > 0 && a.Eposta.Length > 0 && a.Adres.Length > 0),
-        ("Banka hesabı", "/yonetim/bankalar", Bankalar.Liste().Count > 0),
-        ("En az bir gerçek ürün", "/yonetim/urunler", urunler.Any(u => !u.Ornek)),
-        ("Örnek ürünleri düzenleyin ya da silin", "/yonetim/urunler", urunler.All(u => !u.Ornek)),
-        ("Kargo ücreti", "/yonetim/ayarlar?bolum=Satış", a.KargoUcreti > 0 || a.UcretsizKargo > 0),
-        ("E-posta gönderimi ve bildirim adresi", "/yonetim/ayarlar?bolum=E-posta", a.SmtpSunucu.Length > 0 && a.BildirimEposta.Length > 0),
-        ("Site adresi", "/yonetim/ayarlar?bolum=Yayın ve Google", a.SiteAdresi.Length > 0),
-        ("Sipariş alımını açın", "/yonetim/ayarlar?bolum=Satış", a.SiparisAcik),
-        ("Siteyi ziyaretçilere açın", "/yonetim/ayarlar?bolum=Yayın ve Google", !a.BakimModu),
+        ("firma", "Firma bilgilerinizi yazın", "Unvan, telefon, e-posta ve adres sözleşmelerde ve sitenin altında görünür.", "/yonetim/ayarlar?bolum=Firma", "Bilgileri yaz", null, null, a.Unvan.Length > 0 && a.Telefon.Length > 0 && a.Eposta.Length > 0 && a.Adres.Length > 0),
+        ("banka", "Banka hesabınızı ekleyin", "Müşteri siparişten sonra parayı bu IBAN’a gönderir.", "/yonetim/bankalar", "Hesap ekle", null, null, Bankalar.Liste().Count > 0),
+        ("urun", "İlk ürününüzü ekleyin", "Mağazada satılacak en az bir ürün olmalı.", "/yonetim/urun", "Ürün ekle", null, null, say.Gercek > 0),
+        ("ornek", "Örnek ürünleri silin", "Örnek ürünler satışa kapalıdır.", "/yonetim/urunler", "Ürünleri aç", null, null, say.Ornek == 0),
+        ("kur", "Dolar kurunu ve kârınızı girin", $"Şu an kur {Bicim.Kutu(a.DolarKuru)} TL, kâr %{a.KarOrani}. Dolar fiyatlı ürünlerin sitedeki fiyatı bunlarla hesaplanır.", "/yonetim/ayarlar?bolum=Satış", "Kur ve kârı gir", "Böyle kalsın", null, a.KarOrani > 0 || a.Gecildi("kur")),
+        ("stok", "Stokları girin", "Stoğu 0 olan ürün sitede görünür ama sepete eklenemez.", "/yonetim/urunler?hizli=true", "Stok gir", null, null, say.Stoklu > 0),
+        ("kargo", "Kargo ücretini belirleyin", "Şu an kargo ücretsiz görünüyor.", "/yonetim/ayarlar?bolum=Satış", "Ücret gir", "Ücretsiz kalsın", null, a.KargoUcreti > 0 || a.UcretsizKargo > 0 || a.Gecildi("kargo")),
+        ("eposta", "E-posta bildirimlerini açın", "Yeni sipariş ve dekont gelince size e-posta gider.", "/yonetim/ayarlar?bolum=E-posta", "E-postayı ayarla", "Şimdilik geç", null, a.SmtpSunucu.Length > 0 && a.BildirimEposta.Length > 0 || a.Gecildi("eposta")),
+        ("metin", "Sözleşme metinlerini kontrol ettirin", "Satış sözleşmesi, KVKK ve iade metinleri taslaktır. Bir uzman okumalı.", "/yonetim/sayfalar", "Metinleri aç", "Kontrol edildi", null, a.Gecildi("metin")),
+        ("siparis", "Sipariş alımını açın", "Kapalıyken ürünler görünür, sipariş verilemez.", "", "Sipariş alımını aç", null, "Sipariş alımı açılsın mı?", a.SiparisAcik),
+        ("site", "Siteyi ziyaretçilere açın", "Şu an ziyaretçiler “hazırlanıyor” sayfasını görüyor.", "", "Siteyi aç", null, "Site herkese açılsın mı?", !a.BakimModu),
     };
+    var kalan = adimlar.Where(x => !x.Tamam).ToList();
+    var bekleyen = new (string Bolum, string Yol, string Ikon, int Sayi, string Ad)[]
+    {
+        ("siparisler", "/yonetim/siparisler?durum=dekont", "banka", o.OnayBekleyen, "ödeme onayınızı bekliyor"),
+        ("siparisler", "/yonetim/siparisler?durum=onaylandi", "kutu", o.Hazirlanacak, "sipariş hazırlanacak"),
+        ("talepler", "/yonetim/talepler?durum=yeni", "kesif", o.YeniTalep, "yeni hizmet talebi"),
+        ("siparisler", "/yonetim/siparisler?durum=bekliyor", "saat", o.OdemeBekleyen, "sipariş müşterinin ödemesini bekliyor"),
+        ("urunler", "/yonetim/urunler?durum=azalan&hizli=true", "izgara", o.AzalanStok, "üründe stok azaldı"),
+    }.Where(x => x.Sayi > 0 && Izin(x.Bolum)).ToList();
+    var kisayollar = new (string Bolum, string Yol, string Ikon, string Ad)[]
+    {
+        ("urunler", "/yonetim/urunler?hizli=true", "kutu", "Stok ve fiyat gir"), ("urun", "/yonetim/urun", "arti", "Yeni ürün"), ("teklif", "/yonetim/teklif", "dosya", "Teklif hazırla"),
+        ("ayarlar", "/yonetim/ayarlar?bolum=Satış", "ayar", "Dolar kuru ve kâr"), ("takvim", "/yonetim/takvim", "takvim", "Takvim"),
+    }.Where(x => Izin(x.Bolum)).Take(4);
     var gunler = Siparisler.GunlukSatis(14); var enCok = gunler.Max(g => g.Tutar); var zirve = gunler.FindIndex(g => g.Tutar == enCok);
     // Eksen tavanı: 1, 2 ya da 5'in katı olan ilk yuvarlak tutar
     long tavan = 100; while (tavan < enCok) { tavan = tavan.ToString()[0] switch { '1' => tavan * 2, '2' => tavan / 2 * 5, _ => tavan * 2 }; }
     Microsoft.AspNetCore.Html.IHtmlContent Yaz(string sinif, int x, int y, string hiza, string metin) => Html.Raw($"<text class=\"{sinif}\" x=\"{x}\" y=\"{y}\" text-anchor=\"{hiza}\">{System.Net.WebUtility.HtmlEncode(metin)}</text>");
     string Kisa(long k) => k >= 100_000_000 ? $"{(k / 100_000_000m).ToString("0.##", Bicim.Tr)} Mn" : k >= 100_000 ? $"{(k / 100_000m).ToString("0.##", Bicim.Tr)} bin" : (k / 100).ToString();
     var bugun = gunler[^1].Gun; var isler = Takvim.Isler(bugun, bugun.AddDays(8), null).Where(x => x.Durum != "tamamlandi").ToList();
-    var kalan = adimlar.Count(x => !x.Tamam);
 }
-<ul class="sayilar">
-    <li class="@(o.OnayBekleyen > 0 ? "acil" : "")"><a href="/yonetim/siparisler?durum=dekont">@Ikon.Al("banka")<b>@o.OnayBekleyen</b> ödeme onayınızı bekliyor</a></li>
-    <li><a href="/yonetim/siparisler?durum=onaylandi">@Ikon.Al("kutu")<b>@o.Hazirlanacak</b> sipariş hazırlanacak</a></li>
-    <li class="@(o.YeniTalep > 0 ? "acil" : "")"><a href="/yonetim/talepler?durum=yeni">@Ikon.Al("kesif")<b>@o.YeniTalep</b> yeni hizmet talebi</a></li>
-    <li><a href="/yonetim/siparisler?durum=bekliyor">@Ikon.Al("saat")<b>@o.OdemeBekleyen</b> sipariş ödeme bekliyor</a></li>
-    @if (Roller.Izinli(User.Rol(), "/yonetim/urunler")) { <li><a href="/yonetim/urunler?azalan=true">@Ikon.Al("izgara")<b>@o.AzalanStok</b> üründe stok azaldı</a></li> }
-</ul>
-<div class="ozet-izgara">
+@functions {
+    async Task AdimDugmeleri((string Anahtar, string Ad, string Neden, string Yol, string Dugme, string? Bitir, string? Sor, bool Tamam) x, bool ana)
+    {
+        <div class="adim-dugme">
+            @if (x.Yol.Length > 0) { <a class="dugme @(ana ? "" : "cizgili")" href="@x.Yol">@x.Dugme</a> }
+            @if (x.Yol.Length == 0 || x.Bitir is not null) { <form method="post" asp-page-handler="Adim" data-sor="@x.Sor"><input type="hidden" name="adim" value="@x.Anahtar"><button class="dugme @(x.Yol.Length > 0 ? "sessiz" : ana ? "" : "cizgili")">@(x.Bitir ?? x.Dugme)</button></form> }
+        </div>
+    }
+}
+@if (yonetici && kalan.Count > 0)
+{
+    var ilk = kalan[0]; var biten = adimlar.Length - kalan.Count;
+    <section class="kart dolu kurulum"><p class="kurulum-ust"><b>Satışa hazırlık</b><span>@biten / @adimlar.Length tamam</span></p><progress max="@adimlar.Length" value="@biten">@biten / @adimlar.Length</progress>
+        <h2>@ilk.Ad</h2><p>@ilk.Neden</p>@{ await AdimDugmeleri(ilk, true); }
+        @if (kalan.Count > 1) { <details><summary>Sonraki @(kalan.Count - 1) adım</summary><ol>@foreach (var x in kalan.Skip(1)) { <li><b>@x.Ad</b><p>@x.Neden</p>@{ await AdimDugmeleri(x, false); }</li> }</ol></details> }
+    </section>
+}
+<h2>Bekleyen işler</h2>
+@if (bekleyen.Count == 0) { <p class="bosluk">@Ikon.Al("onay")Bekleyen iş yok. Yeni sipariş ve talepler burada görünür.</p> }
+<ul class="liste bekleyen">@foreach (var x in bekleyen) { <li><a href="@x.Yol">@Ikon.Al(x.Ikon)<b>@x.Sayi</b><span class="genisle">@x.Ad</span>@Ikon.Al("ok")</a></li> }</ul>
+<nav class="kisayollar" aria-label="Kısayollar">@foreach (var x in kisayollar) { <a href="@x.Yol">@Ikon.Al(x.Ikon)<span>@x.Ad</span></a> }</nav>
+@if (enCok > 0 || o.BuAy > 0 || isler.Count > 0)
+{
+<div class="@(enCok > 0 || o.BuAy > 0 ? "ozet-izgara" : "")">
+@if (enCok > 0 || o.BuAy > 0)
+{
 <section class="kart dolu grafik"><div class="grafikbas"><h2>Onaylanan satış, son 14 gün</h2><dl><div><dt>Bugün</dt><dd>@Bicim.Tl(o.Bugun)</dd></div><div><dt>Bu ay</dt><dd>@Bicim.Tl(o.BuAy)</dd></div></dl></div>
-@if (enCok == 0) { <p class="soluk">Son 14 günde onaylanan satış yok. İlk ödemeyi onayladığınızda grafik burada görünür.</p> }
+@if (enCok == 0) { <p class="soluk">Son 14 günde onaylanan satış yok.</p> }
 else
 {
     <div class="cizelge" data-grafik><svg viewBox="0 0 700 230" role="img" aria-label="Son 14 günün onaylanan satışları. Değerler aşağıdaki tabloda.">
@@ -52,6 +88,7 @@ else
     <details><summary>Tablo olarak gör</summary><table class="ozellik"><thead><tr><th scope="col">Gün</th><th scope="col">Satış</th><th scope="col">Sipariş</th></tr></thead><tbody>@foreach (var g in gunler) { <tr><td>@g.Gun.ToString("d MMMM", Bicim.Tr)</td><td>@Bicim.Tl(g.Tutar)</td><td>@g.Adet</td></tr> }</tbody></table></details>
 }
 </section>
+}
 <section class="kart dolu"><h2>Yaklaşan işler</h2>@if (isler.Count == 0) { <p class="soluk">Önümüzdeki 7 günde randevu yok.</p> }<ul class="yaklasan">@foreach (var x in isler.Take(6)) { <li><time>@x.Zaman.ToString("d MMM ddd HH:mm", Bicim.Tr)</time><b>@x.AdSoyad</b></li> }</ul><a href="/yonetim/takvim">Takvimi açın</a></section>
 </div>
-@if (kalan > 0 && User.Rol() == Roller.Yonetici) { <section class="kart dolu"><h2>Yayına kalan @kalan adım</h2><ul class="adimlar">@foreach (var (ad, yol, tamam) in adimlar) { <li class="@(tamam ? "tamam" : "")"><a href="@yol">@ad</a>@(tamam ? " (tamam)" : "")</li> }</ul><p class="soluk">Sözleşme, KVKK ve iade metinleri taslaktır. Satışa başlamadan önce Sayfalar bölümünden bir uzmana kontrol ettirin.</p></section> }
+}

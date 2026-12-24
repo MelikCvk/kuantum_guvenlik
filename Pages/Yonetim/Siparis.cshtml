@@ -1,7 +1,7 @@
 @page "{id:long}"
 @model PanelSiparisModel
 @inject HesapDeposu Hesaplar
-@{ var s = Model.S; ViewData["Baslik"] = "Sipariş " + s.No; var sonraki = Durumlar.Sonrakiler(s.Durum);
+@{ var s = Model.S; ViewData["Geri"] = "siparisler|Siparişler"; ViewData["Baslik"] = "Sipariş " + s.No; var sonraki = Durumlar.Sonrakiler(s.Durum);
    var wa = new SiteAyari { WhatsApp = s.Telefon }.WhatsAppBaglantisi($"Merhaba {s.AdSoyad}, {s.No} numaralı siparişiniz hakkında yazıyoruz.");
    string Eylem(string d) => d switch { Durumlar.Onaylandi => "Ödemeyi onayla", Durumlar.Bekliyor => "Dekontu geçersiz say", Durumlar.Hazirlaniyor => "Hazırlanıyor yap", Durumlar.Kargoda => "Kargoya verildi", Durumlar.Montaj => "Montaj planlandı", Durumlar.Tamamlandi => "Tamamla", Durumlar.Iptal => "Siparişi iptal et", _ => "İade edildi" };
    string? Soru(string d) => d switch { Durumlar.Onaylandi => $"{Bicim.Tl(s.Toplam)} hesabınıza geçti mi? Onaylarsanız müşteriye haber gider.", Durumlar.Iptal => "Sipariş iptal edilsin mi? Stok geri döner, bu işlem geri alınamaz.", Durumlar.Iade => "Sipariş iade edildi olarak işaretlensin mi? Bu işlem geri alınamaz.", _ => null }; }

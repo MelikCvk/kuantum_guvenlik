@@ -1,24 +1,62 @@
 @page
 @using System.ComponentModel.DataAnnotations
 @model AyarlarModel
-@{ ViewData["Baslik"] = "Ayarlar"; }
-<nav class="cipler" aria-label="Ayar bölümleri">@foreach (var b in SiteAyari.Bolumler) { <a href="?bolum=@Uri.EscapeDataString(b)" aria-current="@(b == Model.Bolum ? "page" : null)">@b</a> }</nav>
-<form method="post" asp-route-bolum="@Model.Bolum" enctype="multipart/form-data" class="form">
-    <div asp-validation-summary="All" class="hatalar" role="alert"></div>
-    @foreach (var (o, g, ipucu, tur) in AyarlarModel.Alanlar(Model.Bolum))
+@{ ViewData["Baslik"] = Model.Bolum == "" ? "Ayarlar" : Model.Bolum; if (Model.Bolum != "") { ViewData["Geri"] = "ayarlar|Ayarlar"; } var alanlar = AyarlarModel.Alanlar(Model.Bolum).ToList(); }
+@functions {
+    void Satir(string ad, string[] basliklar, string baslik, string metin)
     {
-        var d = o.GetValue(Model.A); var ad = o.Name;
-        if (o.PropertyType == typeof(bool)) { <label class="onay"><input type="checkbox" name="@ad" value="true" checked="@((bool)d!)"><span>@g.Name<small>@g.Description</small></span></label> continue; }
-        <label>@g.Name <small>@g.Description</small>
-        @if (ipucu is "gorsel" or "simge") { @if ((string)d! is { Length: > 0 } dosya) { <img class="onizleme" src="/g/@dosya" alt=""> } <input type="file" name="@ad" accept="@(ipucu == "simge" ? "image/png" : "image/png,image/jpeg,image/webp")"> }
-        else if (ipucu == "renk") { <input type="color" name="@ad" value="@d"> }
-        else if (ipucu == "para") { <input name="@ad" inputmode="decimal" value="@Bicim.Kutu((long)d!)"> }
-        else if (tur == DataType.MultilineText) { <textarea name="@ad" rows="@(Math.Clamp(((string)d!).Length / 60 + 2, 3, 12))">@d</textarea> }
-        else if (tur == DataType.Password) { <input type="password" name="@ad" autocomplete="new-password" placeholder="@((string)d! == "" ? "Kayıtlı şifre yok" : "Kayıtlı şifre var")"> }
-        else if (o.PropertyType == typeof(int)) { <input type="number" name="@ad" value="@d"> }
-        else { <input name="@ad" value="@d"> }
-        </label>
-        @if (ipucu is "gorsel" or "simge" && (string)d! != "") { <label class="onay"><input type="checkbox" name="kaldir" value="@ad">@g.Name kaldırılsın</label> }
+        <div class="satirli ikili-satir"><label>@basliklar[0]<input name="@ad" value="@baslik"></label><label>@basliklar[1]<textarea name="@(ad)_2" rows="2">@metin</textarea></label><button type="button" class="dugme sessiz" data-satir-sil>@Ikon.Al("kapat")Sil</button></div>
+    }
+}
+@if (Model.Bolum == "")
+{
+    <ul class="liste ayar-liste">
+        @foreach (var b in SiteAyari.Bolumler) { var (ikon, aciklama) = SiteAyari.BolumBilgisi[b]; <li><a href="?bolum=@Uri.EscapeDataString(b)">@Ikon.Al(ikon)<span class="genisle"><b>@b</b><small>@aciklama</small></span>@Ikon.Al("ok")</a></li> }
+        <li><a href="/yonetim/bankalar">@Ikon.Al("banka")<span class="genisle"><b>Banka hesapları</b><small>Müşterinin ödeme yapacağı IBAN’lar</small></span>@Ikon.Al("ok")</a></li>
+        <li><a href="/yonetim/ekip">@Ikon.Al("ekip")<span class="genisle"><b>Ekip</b><small>Çalışan ekleyin, neyi görebileceğini seçin</small></span>@Ikon.Al("ok")</a></li>
+        <li><a href="/yonetim/hesap">@Ikon.Al("hesap")<span class="genisle"><b>Hesabım</b><small>Şifre, telefonla giriş kodu, bu cihazın bildirimleri</small></span>@Ikon.Al("ok")</a></li>
+    </ul>
+    return;
+}
+<nav class="cipler genis-ekran" aria-label="Ayar bölümleri">@foreach (var b in SiteAyari.Bolumler) { <a href="?bolum=@Uri.EscapeDataString(b)" aria-current="@(b == Model.Bolum ? "page" : null)">@b</a> }</nav>
+<form method="post" asp-route-bolum="@Model.Bolum" enctype="multipart/form-data" class="form ayar-form">
+    <div asp-validation-summary="All" class="hatalar" role="alert"></div>
+    @foreach (var kart in alanlar.Aggregate(new List<List<int>>(), (l, x) => { var i = alanlar.IndexOf(x); if (l.Count == 0 || SiteAyari.Kartlar.ContainsKey(x.Ozellik.Name)) { l.Add([]); } l[^1].Add(i); return l; }))
+    {
+        if (alanlar[kart[0]] is { Ipucu: "satirlar" } liste)
+        {
+            var basliklar = liste.Gorunum.Prompt!.Split('|'); var satirlar = SiteAyari.Satirlar((string)liste.Ozellik.GetValue(Model.A)!).ToList(); var ad = liste.Ozellik.Name;
+            <details class="kart"><summary>@liste.Gorunum.Name <small>@(satirlar.Count == 0 ? "Henüz eklenmedi" : satirlar.Count + " satır")</small></summary>
+                @if (liste.Gorunum.Description is { } acik) { <p class="soluk">@acik</p> }
+                <div data-satirlar>@foreach (var (b, m) in satirlar.DefaultIfEmpty(("", ""))) { Satir(ad, basliklar, b, m); }</div>
+                <p><button type="button" class="dugme cizgili" data-satir-ekle>@Ikon.Al("arti")Satır ekle</button></p></details>
+            continue;
+        }
+        <fieldset class="kart dolu"><legend>@SiteAyari.Kartlar.GetValueOrDefault(alanlar[kart[0]].Ozellik.Name, Model.Bolum)</legend>
+        @foreach (var (o, g, ipucu, tur) in kart.Select(i => alanlar[i]))
+        {
+            var d = o.GetValue(Model.A); var ad = o.Name;
+            if (o.PropertyType == typeof(bool)) { <label class="onay anahtar"><span>@g.Name<small>@g.Description</small></span><input type="checkbox" role="switch" name="@ad" value="true" checked="@((bool)d!)"></label> continue; }
+            if (ipucu == "bolumler")
+            {
+                var secili = ((string)d!).Split('\n', StringSplitOptions.TrimEntries).Where(SiteAyari.AnaBolumler.ContainsKey).Distinct().ToList();
+                <p class="soluk">@g.Description</p>
+                <ul class="siralama" data-siralama>@foreach (var k in secili.Concat(SiteAyari.AnaBolumler.Keys.Except(secili))) { <li><label class="onay"><input type="checkbox" name="@ad" value="@k" checked="@secili.Contains(k)">@SiteAyari.AnaBolumler[k]</label><button type="button" class="dugme sessiz yukari" data-tasi="-1" aria-label="@SiteAyari.AnaBolumler[k] yukarı">@Ikon.Al("ok")</button><button type="button" class="dugme sessiz asagi" data-tasi="1" aria-label="@SiteAyari.AnaBolumler[k] aşağı">@Ikon.Al("ok")</button></li> }</ul>
+                continue;
+            }
+            <label>@g.Name <small>@g.Description</small>
+            @if (ipucu is "gorsel" or "simge") { @if ((string)d! is { Length: > 0 } dosya) { <img class="onizleme" src="/g/@dosya" alt=""> } <input type="file" name="@ad" accept="@(ipucu == "simge" ? "image/png" : "image/png,image/jpeg,image/webp")"> }
+            else if (ipucu == "renk") { <input type="color" name="@ad" value="@d"> }
+            else if (ipucu == "para") { <input name="@ad" inputmode="decimal" value="@Bicim.Kutu((long)d!)"> }
+            else if (tur == DataType.MultilineText) { <textarea name="@ad" rows="@(Math.Clamp(((string)d!).Length / 60 + 2, 3, 12))">@d</textarea> }
+            else if (tur == DataType.Password) { <input type="password" name="@ad" autocomplete="new-password" placeholder="@((string)d! == "" ? "Kayıtlı şifre yok" : "Kayıtlı şifre var")"> }
+            else if (o.PropertyType == typeof(int)) { <input type="number" name="@ad" value="@d"> }
+            else { <input name="@ad" value="@d"> }
+            </label>
+            @if (ipucu is "gorsel" or "simge" && (string)d! != "") { <label class="onay"><input type="checkbox" name="kaldir" value="@ad">@g.Name kaldırılsın</label> }
+            @if (ad == nameof(SiteAyari.KarOrani)) { <p class="soluk">Kayıtlı ayarla liste fiyatı 100 $ olan ürün sitede @Bicim.Tl(Katalog.TlFiyat(100_00, 20, Model.A)) görünür (KDV %20 dahil).</p> }
+        }
+        </fieldset>
     }
     <p class="dugmeler yapisik"><button class="dugme">Kaydet</button></p>
 </form>

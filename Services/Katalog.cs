@@ -71,6 +71,29 @@ public sealed class Katalog(Veritabani db)
             new { ara = Bicim.Sade(ara ?? "").Trim(), kategori, azalan, azStok, azami }).ToList();
     }
 
+    /// <summary>Panel süzgeçleri; “azalan” hiç stok girilmemiş ürünleri saymaz.</summary>
+    internal const string AzalanKosulu = "Ornek = 0 AND Aktif = 1 AND Stok <= @azStok AND (Stok > 0 OR EXISTS(SELECT 1 FROM SiparisSatiri WHERE UrunId = Urun.Id))";
+    public static readonly IReadOnlyDictionary<string, (string Ad, string Kosul)> Suzgecler = new Dictionary<string, (string, string)>
+    {
+        [""] = ("Hepsi", "1"),
+        ["stokta"] = ("Stokta", "Stok > 0"),
+        ["stoksuz"] = ("Stoğu 0", "Stok = 0 AND Ornek = 0"),
+        ["azalan"] = ("Stoku azalan", AzalanKosulu),
+        ["sor"] = ("Fiyatı yok", "FiyatSor = 1"),
+        ["gizli"] = ("Gizli", "Aktif = 0"),
+    };
+
+    public (List<Urun> Liste, int Toplam) PanelSayfasi(string? ara, long? kategori, string suzgec, int azStok, int sayfa, int adet)
+    {
+        using var b = db.Ac();
+        var w = "WHERE (@ara = '' OR instr(u.Arama, @ara) > 0) AND (@kategori IS NULL OR u.KategoriId = @kategori) AND u.Id IN (SELECT Id FROM Urun WHERE " + Suzgecler.GetValueOrDefault(suzgec, Suzgecler[""]).Kosul + ")";
+        var p = new { ara = Bicim.Sade(ara ?? "").Trim(), kategori, azStok, adet, atla = (sayfa - 1) * adet };
+        return (Secenekli(b, null, b.Query<Urun>($"{Sec}{w} ORDER BY u.Id DESC LIMIT @adet OFFSET @atla", p).ToList()), b.ExecuteScalar<int>("SELECT COUNT(*) FROM Urun u " + w, p));
+    }
+
+    public (int Gercek, int Ornek, int Stoklu) Sayilar()
+    { using var b = db.Ac(); return b.QuerySingle<(int, int, int)>("SELECT COUNT(CASE WHEN Ornek = 0 THEN 1 END), COUNT(CASE WHEN Ornek = 1 THEN 1 END), COUNT(CASE WHEN Ornek = 0 AND Stok > 0 THEN 1 END) FROM Urun"); }
+
     /// <summary>
     /// Ürünü ekler ya da günceller. Stok fark olarak işlenir: sayfa açıkken gelen siparişin düştüğü stok ezilmez.
     /// </summary>

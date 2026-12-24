@@ -14,12 +14,91 @@ public abstract class PanelModel(Veritabani db) : PageModel
     protected void Kaydet(string ne, string? mesaj = null) { db.Kaydet(Kim, ne); TempData["Mesaj"] = mesaj ?? ne + "."; }
 }
 
+public sealed class PanelOzetModel(AyarDeposu ayarlar, BankaDeposu bankalar, Veritabani db) : PanelModel(db)
+{
+    public void OnGet() { }
+
+    /// <summary>Kurulum listesinden tek dokunuşla biten adımlar.</summary>
+    public IActionResult OnPostAdim(string adim)
+    {
+        if (User.Rol() != Roller.Yonetici) return Forbid();
+        var a = ayarlar.Oku(); string mesaj;
+        switch (adim)
+        {
+            case "siparis":
+                if (bankalar.Liste().Count == 0) { TempData["Hata"] = "Müşteri parayı nereye göndereceğini görmeli. Önce banka hesabı ekleyin."; return Redirect("/yonetim/bankalar"); }
+                a.SiparisAcik = true; mesaj = "Sipariş alımı açıldı"; break;
+            case "site":
+                a.BakimModu = false; mesaj = "Site ziyaretçilere açıldı";
+                if (a.SiteAdresi.Length == 0) a.SiteAdresi = $"{Request.Scheme}://{Request.Host}";
+                break;
+            case "kur" or "kargo" or "eposta" or "metin":
+                if (!a.Gecildi(adim)) a.GecilenAdimlar = $"{a.GecilenAdimlar},{adim}".Trim(',');
+                mesaj = "Kurulum adımı tamamlandı"; break;
+            default: return BadRequest();
+        }
+        ayarlar.Yaz(a); Kaydet(mesaj);
+        return Redirect("/yonetim");
+    }
+}
+
 public sealed class PanelUrunlerModel(Katalog katalog, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
     [BindProperty(SupportsGet = true)] public string Ara { get; set; } = "";
     [BindProperty(SupportsGet = true)] public long? Kategori { get; set; }
-    [BindProperty(SupportsGet = true)] public bool Azalan { get; set; }
-    public void OnGet() { }
+    [BindProperty(SupportsGet = true)] public string Durum { get; set; } = "";
+    /// <summary>Listede doğrudan stok ve fiyat yazılır.</summary>
+    [BindProperty(SupportsGet = true)] public bool Hizli { get; set; }
+    [BindProperty(SupportsGet = true)] public int Sayfa { get; set; } = 1;
+    public const int Adet = 30;
+    public (List<Urun> Liste, int Toplam) L { get; private set; }
+    public int SayfaSayisi => Math.Max(1, (L.Toplam + Adet - 1) / Adet);
+
+    public void OnGet()
+    {
+        if (!Katalog.Suzgecler.ContainsKey(Durum)) Durum = "";
+        Sayfa = Math.Clamp(Sayfa, 1, 10_000); L = Getir();
+        if (Sayfa > SayfaSayisi) { Sayfa = SayfaSayisi; L = Getir(); }
+    }
+    private (List<Urun>, int) Getir() => katalog.PanelSayfasi(Ara, Kategori, Durum, ayarlar.Oku().AzStok, Sayfa, Adet);
+
+    /// <summary>Aynı süzgeçle liste adresi.</summary>
+    public string Adres(string? durum = null, bool? hizli = null, int sayfa = 1)
+    {
+        var q = new List<string>();
+        if (Ara is { Length: > 0 }) q.Add("ara=" + Uri.EscapeDataString(Ara));
+        if (Kategori is { } k) q.Add("kategori=" + k);
+        if ((durum ?? Durum) is { Length: > 0 } d) q.Add("durum=" + Uri.EscapeDataString(d));
+        if (hizli ?? Hizli) q.Add("hizli=true");
+        if (sayfa > 1) q.Add("sayfa=" + sayfa);
+        return "/yonetim/urunler" + (q.Count > 0 ? "?" + string.Join('&', q) : "");
+    }
+
+    /// <summary>Yalnızca kutusu değişen ürünler yazılır; anlaşılmayan satır diğerlerini engellemez.</summary>
+    public IActionResult OnPostHizli(long[] id, bool ileri)
+    {
+        var a = ayarlar.Oku(); var degisen = new List<(Urun, int)>(); var hatali = new List<string>();
+        foreach (var i in id.Take(Adet))
+        {
+            if (katalog.Bul(i) is not { } u || u.Secenekler.Count > 0) continue;
+            string F(string ad) => Request.Form[ad + i].ToString().Trim();
+            var fiyatDegisti = F("f_") != F("fe_"); var stokDegisti = F("s_") != F("se_");
+            if (!fiyatDegisti && !stokDegisti) continue;
+            int.TryParse(F("se_"), out var eskiStok); u.Stok = eskiStok;
+            if (stokDegisti) { if (int.TryParse(F("s_"), out var s) && s is >= 0 and <= 1_000_000) u.Stok = s; else { hatali.Add(u.Ad); continue; } }
+            if (fiyatDegisti)
+            {
+                if (Bicim.Kurus(F("f_")) is not (> 0 and var f)) { hatali.Add(u.Ad); continue; }
+                if (F("t_") == "dolar") { u.DolarFiyat = f; u.Fiyat = Katalog.TlFiyat(f, u.KdvOrani, a); } else { u.DolarFiyat = null; u.Fiyat = f; }
+                u.FiyatSor = false; if (u.EskiFiyat <= u.Fiyat) u.EskiFiyat = null;
+            }
+            u.Ornek = false; degisen.Add((u, eskiStok));
+        }
+        if (degisen.Count > 0) { katalog.HepsiniKaydet(degisen); Kaydet($"{degisen.Count} ürünün stoğu ya da fiyatı kaydedildi"); }
+        else if (hatali.Count == 0) TempData["Mesaj"] = "Değişen ürün yok.";
+        if (hatali.Count > 0) { TempData["Hata"] = "Bu ürünler kaydedilmedi, sayıyı kontrol edin: " + string.Join(", ", hatali); ileri = false; }
+        return Redirect(Adres(sayfa: Math.Clamp(Sayfa, 1, 10_000) + (ileri ? 1 : 0)));
+    }
 
     public IActionResult OnPostOrnekler() { Kaydet($"{katalog.OrnekleriSil()} örnek ürün silindi"); return Redirect("/yonetim/urunler"); }
 
@@ -264,7 +343,7 @@ public sealed class PanelSayfaModel(SayfaDeposu sayfalar, Veritabani db) : Panel
 
 public sealed class AyarlarModel(AyarDeposu ayarlar, Katalog katalog, DosyaDeposu dosyalar, Postaci posta, Veritabani db) : PanelModel(db)
 {
-    [BindProperty(SupportsGet = true, Name = "bolum")] public string Bolum { get; set; } = SiteAyari.F;
+    [BindProperty(SupportsGet = true, Name = "bolum")] public string Bolum { get; set; } = "";
     public SiteAyari A { get; private set; } = new();
 
     public static IEnumerable<(PropertyInfo Ozellik, DisplayAttribute Gorunum, string? Ipucu, DataType? Tur)> Alanlar(string bolum) =>
@@ -273,7 +352,7 @@ public sealed class AyarlarModel(AyarDeposu ayarlar, Katalog katalog, DosyaDepos
         where g?.GroupName == bolum
         select (o, g, o.GetCustomAttribute<UIHintAttribute>()?.UIHint, o.GetCustomAttribute<DataTypeAttribute>()?.DataType);
 
-    public void OnGet() { if (!SiteAyari.Bolumler.Contains(Bolum)) Bolum = SiteAyari.F; A = ayarlar.Oku(); }
+    public void OnGet() { if (!SiteAyari.Bolumler.Contains(Bolum)) Bolum = ""; A = ayarlar.Oku(); if (A.SiteAdresi.Length == 0) A.SiteAdresi = $"{Request.Scheme}://{Request.Host}"; }
 
     public async Task<IActionResult> OnPostAsync(List<string> kaldir)
     {
@@ -296,6 +375,12 @@ public sealed class AyarlarModel(AyarDeposu ayarlar, Katalog katalog, DosyaDepos
                 }
                 else if (kaldir.Contains(o.Name)) { o.SetValue(A, ""); silinecek.Add(eski); }
                 continue;
+            }
+            if (ipucu == "bolumler") s = string.Join('\n', Request.Form[o.Name].Where(x => x is not null && SiteAyari.AnaBolumler.ContainsKey(x)));
+            if (ipucu == "satirlar")
+            {
+                static string T(string? x) => string.Join(' ', (x ?? "").Replace('|', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                s = string.Join('\n', Request.Form[o.Name].Zip(Request.Form[o.Name + "_2"], (x, y) => (B: T(x), M: T(y))).Where(x => x.B.Length > 0).Select(x => x.M.Length > 0 ? $"{x.B} | {x.M}" : x.B));
             }
             if (tur == DataType.Password) { if (s.Length > 0) o.SetValue(A, ayarlar.Sifrele(s)); continue; }
             if (o.PropertyType == typeof(bool)) o.SetValue(A, s == "true");

@@ -11,15 +11,48 @@ public sealed class SiteAyari
     public const string F = "Firma", G = "Görünüm", A = "Ana sayfa", S = "Satış", E = "E-posta", Y = "Yayın ve Google";
     public static readonly string[] Bolumler = [F, G, A, S, E, Y];
 
+    /// <summary>Ayarlar sayfasındaki listede bölümün simgesi ve ne işe yaradığı.</summary>
+    public static readonly IReadOnlyDictionary<string, (string Ikon, string Aciklama)> BolumBilgisi = new Dictionary<string, (string, string)>
+    {
+        [F] = ("ev", "Unvan, telefon, WhatsApp, adres, sosyal medya"),
+        [G] = ("resim", "Logo, uygulama simgesi, renkler"),
+        [A] = ("izgara", "Duyuru, başlık, hizmetler, referanslar, sorular"),
+        [S] = ("sepet", "Sipariş alımı, dolar kuru, kâr oranı, kargo"),
+        [E] = ("eposta", "Bildirimlerin geleceği adres ve gönderim hesabı"),
+        [Y] = ("ara", "Siteyi açıp kapatma, site adresi, Google"),
+    };
+
+    /// <summary>Bu ayardan itibaren yeni bir kart başlar.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Kartlar = new Dictionary<string, string>
+    {
+        [nameof(SiteAdi)] = "Firma", [nameof(Telefon)] = "İletişim", [nameof(Instagram)] = "Sosyal medya",
+        [nameof(Logo)] = "Logo ve simge", [nameof(AnaRenk)] = "Renkler",
+        [nameof(Duyuru)] = "Sayfanın üstü", [nameof(BolumSirasi)] = "Bölümler", [nameof(Hizmetler)] = "Hizmetler", [nameof(Referanslar)] = "Referanslar", [nameof(Sorular)] = "Sık sorulan sorular",
+        [nameof(SiparisAcik)] = "Sipariş alımı", [nameof(DolarKuru)] = "Dolar kuru ve kâr", [nameof(KargoUcreti)] = "Kargo", [nameof(OdemeSaati)] = "Ödeme ve stok",
+        [nameof(BildirimEposta)] = "Bildirimler", [nameof(SmtpSunucu)] = "Gönderim hesabı",
+        [nameof(BakimModu)] = "Yayın", [nameof(SeoBaslik)] = "Google",
+    };
+
+    /// <summary>Ana sayfada gösterilebilen bölümler.</summary>
+    public static readonly IReadOnlyDictionary<string, string> AnaBolumler = new Dictionary<string, string>
+    {
+        ["kampanyalar"] = "Kampanyalar", ["kategoriler"] = "Kategoriler", ["one-cikanlar"] = "Öne çıkan ürünler", ["izleme"] = "Telefondan izleme", ["hizmetler"] = "Hizmetler",
+        ["indirimler"] = "İndirimdeki ürünler", ["yeni-urunler"] = "Yeni ürünler", ["referanslar"] = "Referanslar", ["rehber"] = "Rehber yazıları", ["sorular"] = "Sık sorulan sorular",
+    };
+
+    /// <summary>Kurulum listesinde “böyle kalsın” denen adımlar, virgülle. Ayarlar sayfasında görünmez.</summary>
+    public string GecilenAdimlar { get; set; } = "";
+    public bool Gecildi(string adim) => GecilenAdimlar.Split(',').Contains(adim);
+
     // --- Firma
     [Display(GroupName = F, Name = "Site adı"), Required, StringLength(60)] public string SiteAdi { get; set; } = "Kuantum Güvenlik";
     [Display(GroupName = F, Name = "Ticari unvan", Description = "Sözleşmelerde ve alt bilgide görünür."), StringLength(200)] public string Unvan { get; set; } = "";
+    [Display(GroupName = F, Name = "Vergi dairesi ve numarası"), StringLength(120)] public string Vergi { get; set; } = "";
+    [Display(GroupName = F, Name = "MERSİS numarası"), StringLength(30)] public string Mersis { get; set; } = "";
     [Display(GroupName = F, Name = "Telefon"), StringLength(30)] public string Telefon { get; set; } = "0534 696 5734";
     [Display(GroupName = F, Name = "WhatsApp numarası", Description = "Örnek: 0532 123 45 67. Boşsa WhatsApp düğmeleri gizlenir."), StringLength(30)] public string WhatsApp { get; set; } = "0534 696 5734";
     [Display(GroupName = F, Name = "E-posta"), StringLength(120)] public string Eposta { get; set; } = "";
     [Display(GroupName = F, Name = "Adres"), DataType(DataType.MultilineText), StringLength(400)] public string Adres { get; set; } = "";
-    [Display(GroupName = F, Name = "Vergi dairesi ve numarası"), StringLength(120)] public string Vergi { get; set; } = "";
-    [Display(GroupName = F, Name = "MERSİS numarası"), StringLength(30)] public string Mersis { get; set; } = "";
     [Display(GroupName = F, Name = "Çalışma saatleri"), StringLength(120)] public string CalismaSaatleri { get; set; } = "";
     [Display(GroupName = F, Name = "Hizmet bölgesi", Description = "Örnek: Ankara ve ilçeleri"), StringLength(200)] public string HizmetBolgesi { get; set; } = "";
     [Display(GroupName = F, Name = "Instagram adresi"), StringLength(200)] public string Instagram { get; set; } = "https://www.instagram.com/kuantumguvenlik.tr";
@@ -36,12 +69,12 @@ public sealed class SiteAyari
     [Display(GroupName = A, Name = "Büyük başlık", Description = "*Yıldız* arasına yazılan kelime vurgu renginde görünür."), StringLength(120)] public string Baslik { get; set; } = "Güvenliğiniz *bizimle* güvende";
     [Display(GroupName = A, Name = "Başlık altı yazı"), DataType(DataType.MultilineText), StringLength(400)] public string AltBaslik { get; set; } = "Ev, iş yeri, site, okul, depo ve fabrikalar için kamera sistemleri. Ürünü alın ya da keşiften montaja kadar bize bırakın.";
     [Display(GroupName = A, Name = "Kapak fotoğrafı", Description = "Boşsa ziyaretçiyi takip eden 3B kamera görünür."), UIHint("gorsel")] public string KapakGorsel { get; set; } = "";
-    [Display(GroupName = A, Name = "Bölüm sırası", Description = "Her satıra bir bölüm. Satırı silerseniz bölüm gizlenir. Kullanılabilenler: kampanyalar, kategoriler, one-cikanlar, izleme, hizmetler, indirimler, yeni-urunler, referanslar, rehber, sorular"), DataType(DataType.MultilineText), StringLength(300)]
+    [Display(GroupName = A, Name = "Bölüm sırası", Description = "İşareti kaldırılan bölüm ana sayfada görünmez. Oklarla sırasını değiştirin."), UIHint("bolumler"), StringLength(300)]
     public string BolumSirasi { get; set; } = "kampanyalar\nkategoriler\none-cikanlar\nizleme\nhizmetler\nindirimler\nyeni-urunler\nreferanslar\nrehber\nsorular";
-    [Display(GroupName = A, Name = "Hizmetler", Description = "Her satır: Başlık | Açıklama"), DataType(DataType.MultilineText), StringLength(3000)]
+    [Display(GroupName = A, Name = "Hizmetler", Prompt = "Hizmet|Açıklama"), UIHint("satirlar"), StringLength(3000)]
     public string Hizmetler { get; set; } = "Kamera montajı | Yerinize gelir, kamera noktalarını birlikte belirler ve cihazları takarız.\nKurulum | Kaydı ve telefonunuzdan izlemeyi ayarlar, kullanımını gösteririz.\nBakım | Kayıtları, diskleri ve bağlantıları belirli aralıklarla kontrol ederiz.\nToplu sistem kurulumu | Site, okul, depo ve fabrikalarda çok kameralı sistemleri kurarız.\nTeknik destek | Görüntü gelmiyor ya da kayıt durduysa arızayı bulur, parçayı değiştiririz.";
-    [Display(GroupName = A, Name = "Referanslar", Description = "Her satır: Yer | Yapılan iş. Boşsa bölüm görünmez. Yalnızca gerçek işlerinizi yazın."), DataType(DataType.MultilineText), StringLength(3000)] public string Referanslar { get; set; } = "";
-    [Display(GroupName = A, Name = "Sık sorulan sorular", Description = "Her satır: Soru | Cevap"), DataType(DataType.MultilineText), StringLength(6000)]
+    [Display(GroupName = A, Name = "Referanslar", Description = "Boşsa bölüm görünmez. Yalnızca gerçek işlerinizi yazın.", Prompt = "Yer|Yapılan iş"), UIHint("satirlar"), StringLength(3000)] public string Referanslar { get; set; } = "";
+    [Display(GroupName = A, Name = "Sık sorulan sorular", Prompt = "Soru|Cevap"), UIHint("satirlar"), StringLength(6000)]
     public string Sorular { get; set; } = "Ödemeyi nasıl yapıyorum? | Siparişten sonra banka hesabımız ve sipariş numaranız ekrana gelir. Havale ya da EFT ile gönderir, isterseniz dekontu aynı sayfadan yüklersiniz.\nÜrünü alıp montajı size yaptırabilir miyim? | Evet. Montaj sunulan ürünlerde sepete eklerken “Montaj da istiyorum” seçeneğini işaretleyin.\nKaç kameraya ihtiyacım var? | Giriş sayısına, açık alana ve görülmesi gereken noktalara bağlıdır. Keşif isteyin, yerinde birlikte belirleyelim.";
 
     // --- Satış
@@ -50,9 +83,9 @@ public sealed class SiteAyari
     [Display(GroupName = S, Name = "Kâr oranı (%)", Description = "Dolar fiyatlı ürünlerde liste fiyatının üzerine eklenir. Sonra KDV eklenir."), Range(0, 500)] public int KarOrani { get; set; }
     [Display(GroupName = S, Name = "Kargo ücreti (TL)"), UIHint("para")] public long KargoUcreti { get; set; } = 0;
     [Display(GroupName = S, Name = "Ücretsiz kargo alt sınırı (TL)", Description = "0 ise ücretsiz kargo sınırı yoktur."), UIHint("para")] public long UcretsizKargo { get; set; } = 0;
-    [Display(GroupName = S, Name = "Ödeme süresi (saat)", Description = "Bu sürede dekont yüklenmez ya da ödeme onaylanmazsa sipariş iptal olur, stok geri döner."), Range(1, 720)] public int OdemeSaati { get; set; } = 48;
     [Display(GroupName = S, Name = "Kargoya teslim süresi", Description = "Sözleşmede ve ürün sayfasında görünür."), StringLength(80)] public string TeslimSuresi { get; set; } = "1-3 iş günü";
-    [Display(GroupName = S, Name = "Azalan stok uyarısı"), Range(0, 1000)] public int AzStok { get; set; } = 3;
+    [Display(GroupName = S, Name = "Ödeme süresi (saat)", Description = "Bu sürede dekont yüklenmez ya da ödeme onaylanmazsa sipariş iptal olur, stok geri döner."), Range(1, 720)] public int OdemeSaati { get; set; } = 48;
+    [Display(GroupName = S, Name = "Azalan stok uyarısı (adet)", Description = "Stok bu sayıya inince panelde uyarı çıkar."), Range(0, 1000)] public int AzStok { get; set; } = 3;
 
     // --- E-posta
     [Display(GroupName = E, Name = "Bildirim adresi", Description = "Yeni sipariş, dekont ve hizmet talepleri buraya gelir."), StringLength(120)] public string BildirimEposta { get; set; } = "";

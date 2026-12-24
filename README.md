@@ -20,7 +20,7 @@ Kamera sistemleri satış ve hizmet sitesi. ASP.NET Core 10 (Razor Pages) + SQLi
 3. Actions → **Kuantum Güvenlik yayını** → Run workflow. Sonraki yayınlar `main` dalına her gönderimde kendiliğinden olur. Bu ayarlar eksikse sunucuya dokunulmaz.
 4. Plesk → Dosya Yöneticisi → `App_Data` klasörüne uygulama havuzu için yazma izni verin.
 5. `App_Data/kurulum-kodu.txt` içindeki kodla `/yonetim/kurulum` sayfasında hesabınızı açın.
-6. Paneldeki "Yayına kalan adımlar" listesini tamamlayın. Site, siz açana kadar ziyaretçilere kapalıdır.
+6. Paneldeki "Satışa hazırlık" adımlarını tamamlayın. Site, siz açana kadar ziyaretçilere kapalıdır.
 
 Veriler (`App_Data`) git'e ve yayın paketine girmez. Her gece şifreli yedek alınır (Actions → Yedek); geri yükleme için Actions → Geri yükle.
 
