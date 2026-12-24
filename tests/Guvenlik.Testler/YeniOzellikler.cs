@@ -51,6 +51,15 @@ public class SecenekVeKuponTestleri : IDisposable
     }
 
     [Fact]
+    public void Acilis_stogu_bir_kez_verilir_sonra_panelde_girilen_ezilmez()
+    {
+        var u = _o.Urun(stok: 0);
+        Assert.Equal(1, UrunPaketi.StokAc(_o.Db, _o.Katalog)); Assert.Equal(1000, _o.Stok(u.Id));
+        _o.Katalog.TopluStok(null, null, 4);
+        Assert.Equal(0, UrunPaketi.StokAc(_o.Db, _o.Katalog)); Assert.Equal(4, _o.Stok(u.Id));
+    }
+
+    [Fact]
     public void Ana_sayfa_bolumlerinin_hepsi_ayarda_secilebilir() =>
         Assert.Equal(new SiteAyari().BolumSirasi.Split('\n').Order(), SiteAyari.AnaBolumler.Keys.Order());
 

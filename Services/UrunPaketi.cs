@@ -11,7 +11,20 @@ namespace Guvenlik.Services;
 /// </summary>
 public static class UrunPaketi
 {
-    public const string Isaret = "dahua-2023";
+    public const string Isaret = "dahua-2023", StokIsareti = "stok-1000";
+    /// <summary>Stok tek tek sayılmadığı için ürünler bu adetle satışa açılır.</summary>
+    public const int AcilisStogu = 1000;
+
+    /// <summary>Bir kez çalışır: bütün ürünlerin stoğunu açılış adedine getirir. Sonrası panelden yönetilir.</summary>
+    public static int StokAc(Veritabani db, Katalog katalog)
+    {
+        using var b = db.Ac();
+        if (b.ExecuteScalar<int>("SELECT COUNT(*) FROM Ayar WHERE Anahtar = @StokIsareti", new { StokIsareti }) > 0) return 0;
+        var n = katalog.TopluStok(null, null, AcilisStogu);
+        b.Execute("INSERT INTO Ayar VALUES(@StokIsareti, '1')", new { StokIsareti });
+        return n;
+    }
+
     private sealed record Kalem(int No, string Kod, string Ad, string Kategori, long? Dolar, string Kisa, string Ozellikler, string Aciklama, bool One);
 
     public static int Ekle(Veritabani db, Katalog katalog, VeriYollari yollar, SiteAyari ayar)

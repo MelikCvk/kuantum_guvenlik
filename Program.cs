@@ -80,6 +80,7 @@ var app = builder.Build();
 app.Services.GetRequiredService<Veritabani>().Hazirla();
 Baslangic.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), TimeProvider.System);
 UrunPaketi.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), app.Services.GetRequiredService<VeriYollari>(), app.Services.GetRequiredService<AyarDeposu>().Oku());
+UrunPaketi.StokAc(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>());
 app.Services.GetRequiredService<HesapDeposu>().KurulumKoduHazirla();
 
 if (!app.Environment.IsDevelopment())
@@ -183,12 +184,12 @@ app.MapGet("/uygulama.webmanifest", (AyarDeposu ayar, string? panel) =>
         : [new { src = "/uygulama/192.png", sizes = "192x192", type = "image/png", purpose = "any" }, new { src = "/uygulama/512.png", sizes = "512x512", type = "image/png", purpose = "any" }, new { src = "/uygulama/maske.png", sizes = "512x512", type = "image/png", purpose = "maskable" }];
     return Results.Json(new
     {
-        id = y ? "/yonetim" : "/", name = y ? a.SiteAdi + " Yönetim" : a.SiteAdi, short_name = y ? "Yönetim" : a.SiteAdi, lang = "tr",
+        id = y ? "/yonetim" : "/", name = y ? a.SiteAdi + " Yönetim" : a.SiteAdi, short_name = a.SiteAdi, lang = "tr",
         start_url = y ? "/yonetim" : "/", scope = "/", display = "standalone", background_color = a.AnaRenk, theme_color = a.AnaRenk, icons = simge,
     }, contentType: "application/manifest+json");
 }).WithMetadata(new BakimdaAcik());
 
-app.MapGet("/simge.png", (AyarDeposu ayar, DosyaDeposu d) => d.Bul(ayar.Oku().Simge, false) is var (yol, tur) ? Results.File(yol, tur) : Results.Redirect("/uygulama/180.png")).WithMetadata(new BakimdaAcik());
+app.MapGet("/simge.png", (AyarDeposu ayar, DosyaDeposu d, IWebHostEnvironment ortam) => d.Bul(ayar.Oku().Simge, false) is var (yol, tur) ? Results.File(yol, tur) : Results.File(ortam.WebRootFileProvider.GetFileInfo("uygulama/180.png").PhysicalPath!, "image/png")).WithMetadata(new BakimdaAcik());
 app.MapGet("/favicon.ico", () => Results.Redirect("/simge.png")).WithMetadata(new BakimdaAcik());
 
 app.MapGet("/robots.txt", (HttpContext h, AyarDeposu a) => $"User-agent: *\nDisallow: /yonetim\nDisallow: /sepet\nDisallow: /siparis\n\nSitemap: {Adres.Kok(h, a.Oku())}/sitemap.xml\n");

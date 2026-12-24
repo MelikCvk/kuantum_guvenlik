@@ -120,7 +120,7 @@ public sealed class PanelUrunlerModel(Katalog katalog, AyarDeposu ayarlar, Verit
 
 public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
-    [BindProperty] public Urun U { get; set; } = new() { Stok = 1 };
+    [BindProperty] public Urun U { get; set; } = new() { Stok = UrunPaketi.AcilisStogu };
     [BindProperty] public string Fiyat { get; set; } = "";
     [BindProperty] public string Dolar { get; set; } = "";
     /// <summary>tl, dolar ya da sor</summary>
