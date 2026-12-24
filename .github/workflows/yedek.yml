@@ -18,15 +18,14 @@ permissions:
   contents: read
 
 env:
-  SITE_URL: https://${{ vars.SITE_HOST }}
+  SITE_URL: https://${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
   FTP_SERVER: ${{ secrets.FTP_SERVER }}
   FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/App_Data
+  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}/App_Data
 
 jobs:
   # Gece 03 / 05 / 08 denemeleri: o gün başarılı bir yedek zaten varsa sonraki denemeler hiçbir şey yapmaz.
   kontrol:
-    if: vars.SITE_HOST != ''   # yayına alınana kadar yedek çalışmaz
     runs-on: ubuntu-latest
     outputs:
       gerek: ${{ steps.k.outputs.gerek }}
@@ -34,7 +33,10 @@ jobs:
       - id: k
         env:
           GH_TOKEN: ${{ github.token }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
+          # FTP bilgileri girilene kadar yedek çalışmaz
+          if [ -z "$FTP_PASSWORD" ]; then echo "gerek=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then echo "gerek=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           bas=$(date -u -d @"$(TZ=Europe/Istanbul date -d 'today 00:00' +%s)" +%Y-%m-%dT%H:%M:%SZ)
           adet=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/yedek.yml/runs?status=success&created=%3E%3D$bas" --jq '.total_count' 2>/dev/null || echo 0)

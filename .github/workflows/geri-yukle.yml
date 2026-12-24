@@ -24,11 +24,11 @@ permissions:
   contents: read
 
 env:
-  SITE_URL: https://${{ vars.SITE_HOST }}
+  SITE_URL: https://${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
   FTP_SERVER: ${{ secrets.FTP_SERVER }}
   FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-  SITE_KOK: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/
-  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/App_Data
+  SITE_KOK: /${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}/
+  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}/App_Data
 
 jobs:
   geri-yukle:

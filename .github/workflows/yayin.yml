@@ -4,7 +4,7 @@
 #   FTP_USERNAME  zorunlu
 #   FTP_SERVER    zorunlu (sunucu adresi)
 # Değişkenler (aynı sayfada Variables sekmesi):
-#   SITE_HOST     yayın için zorunlu: alan adı (https:// olmadan)
+#   SITE_HOST     alan adı (https:// olmadan); yoksa kuantumguvenlik.cevikpos.com
 #   FTP_KLASORU   alt alan adının FTP'deki klasörü (yoksa SITE_HOST ile aynı; ayrı abonelikse genellikle "httpdocs")
 # Sunucudaki App_Data klasörüne (veritabanı) hiçbir zaman yazılmaz.
 name: Kuantum Güvenlik yayını
@@ -32,8 +32,8 @@ jobs:
     env:
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-      FTP_KLASORU: ${{ vars.FTP_KLASORU || vars.SITE_HOST }}
-      SITE_HOST: ${{ vars.SITE_HOST }}
+      FTP_KLASORU: ${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
+      SITE_HOST: ${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
 
     steps:
       - uses: actions/checkout@v5
@@ -92,7 +92,9 @@ jobs:
           tekrar bilgi_al || { echo "::error::FTP'ye bağlanılamadı (sunucu cevap vermiyor ya da kullanıcı adı / şifre yanlış)."; exit 1; }
           [ -s kok.txt ] || { echo "::error::FTP kökü okunamadı."; exit 1; }
           echo "FTP kökü:"; tr -d '\r' < kok.txt | sed 's|^/||; s|/$||; s/^/  /'
-          if ! tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -qxF "$FTP_KLASORU"; then
+          # Plesk klasörü büyük harfle açmış olabilir; sunucudaki yazımı kullan
+          GERCEK=$(tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -ixF -m1 "$FTP_KLASORU" || true)
+          if [ -n "$GERCEK" ]; then FTP_KLASORU="$GERCEK"; else
             echo "::error::FTP kökünde '$FTP_KLASORU' klasörü yok. Plesk'te $SITE_HOST alan adını açın ya da FTP_KLASORU değişkenini doğru klasör adıyla tanımlayın. Sunucuya dokunulmadı."
             exit 1
           fi
