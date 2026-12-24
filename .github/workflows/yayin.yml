@@ -2,7 +2,6 @@
 # Secret'lar (GitHub → Settings → Secrets and variables → Actions):
 #   FTP_PASSWORD  yükleme için zorunlu; tanımlı değilse yalnızca test + derleme yapılır, sunucuya dokunulmaz
 #   FTP_USERNAME  zorunlu
-#   FTP_SERVER    zorunlu (sunucu adresi)
 # Değişkenler (aynı sayfada Variables sekmesi):
 #   SITE_HOST     alan adı (https:// olmadan); yoksa kuantumguvenlik.cevikpos.com
 #   FTP_KLASORU   alt alan adının FTP'deki klasörü (yoksa SITE_HOST ile aynı; ayrı abonelikse genellikle "httpdocs")
@@ -30,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_SERVER: 104.247.162.18
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
       FTP_KLASORU: ${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
       SITE_HOST: ${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
@@ -61,12 +60,26 @@ jobs:
         env:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_PASSWORD" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_SERVER" ] || [ -z "$SITE_HOST" ]; then
-            echo "::warning::FTP_SERVER, FTP_USERNAME, FTP_PASSWORD secret'ları ya da SITE_HOST değişkeni eksik (Settings → Secrets and variables → Actions). Test ve derleme yapıldı, sunucuya yükleme atlandı."
+          if [ -z "$FTP_PASSWORD" ] || [ -z "$FTP_USERNAME" ]; then
+            echo "::warning::FTP_USERNAME ya da FTP_PASSWORD secret'ı eksik (Settings → Secrets and variables → Actions). Test ve derleme yapıldı, sunucuya yükleme atlandı."
             echo "evet=false" >> "$GITHUB_OUTPUT"
           else
             echo "evet=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Yanlış şifre ya da kapalı bağlantı uzun denemelerden önce, bir iki dakikada anlaşılsın
+      - name: FTP bağlantısını dene
+        if: steps.hazir.outputs.evet == 'true'
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          for i in 1 2 3; do
+            kod=0; curl -sS --ssl-reqd -k --ftp-pasv --connect-timeout 15 --max-time 40 -u "$FTP_USERNAME:$FTP_PASSWORD" --list-only "ftp://$FTP_SERVER/" -o /dev/null || kod=$?
+            if [ "$kod" = 0 ]; then echo "Bağlantı ve giriş tamam."; exit 0; fi
+            if [ "$kod" = 67 ]; then echo "::error::FTP kullanıcı adı ya da şifresi yanlış (FTP_USERNAME, FTP_PASSWORD)."; exit 1; fi
+            sleep 15
+          done
+          echo "::error::FTP sunucusu cevap vermiyor (curl hata $kod)."; exit 1
 
       - name: lftp kur
         if: steps.hazir.outputs.evet == 'true'

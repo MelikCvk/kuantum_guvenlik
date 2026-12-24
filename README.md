@@ -15,7 +15,7 @@ Kamera sistemleri satış ve hizmet sitesi. ASP.NET Core 10 (Razor Pages) + SQLi
 ## Yayına alma (Plesk)
 1. Plesk'te alan adını açın, SSL sertifikasını kurun. Sunucuda .NET 10 Hosting Bundle olmalı (diğer siteler de kullanıyor).
 2. GitHub → Settings → Secrets and variables → Actions:
-   - Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`
+   - Secrets: `FTP_USERNAME`, `FTP_PASSWORD`
    - Variables (isteğe bağlı): `SITE_HOST` = alan adı, `https://` olmadan; yoksa `kuantumguvenlik.cevikpos.com`. Dosyalar farklı klasördeyse `FTP_KLASORU` (ör. `httpdocs`)
 3. Actions → **Kuantum Güvenlik yayını** → Run workflow. Sonraki yayınlar `main` dalına her gönderimde kendiliğinden olur. Bu ayarlar eksikse sunucuya dokunulmaz.
 4. Plesk → Dosya Yöneticisi → `App_Data` klasörüne uygulama havuzu için yazma izni verin.

@@ -19,7 +19,7 @@ permissions:
 
 env:
   SITE_URL: https://${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
-  FTP_SERVER: ${{ secrets.FTP_SERVER }}
+  FTP_SERVER: 104.247.162.18
   FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
   VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}/App_Data
 
