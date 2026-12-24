@@ -4,7 +4,7 @@
 #   FTP_USERNAME  zorunlu
 # Değişkenler (aynı sayfada Variables sekmesi):
 #   SITE_HOST     alan adı (https:// olmadan); yoksa kuantumguvenlik.cevikpos.com
-#   FTP_KLASORU   alt alan adının FTP'deki klasörü (yoksa SITE_HOST ile aynı; ayrı abonelikse genellikle "httpdocs")
+#   FTP_KLASORU   sitenin FTP'deki klasörü (yoksa SITE_HOST ile aynı). FTP hesabı doğrudan site klasörüne açılıyorsa kendiliğinden anlaşılır.
 # Sunucudaki App_Data klasörüne (veritabanı) hiçbir zaman yazılmaz.
 name: Kuantum Güvenlik yayını
 
@@ -100,19 +100,21 @@ jobs:
           tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Bağlantı denemesi $i olmadı, $((i * 45)) sn sonra tekrar..." >&2; sleep $((i * 45)); fi; done; return 1; }
 
           # 1. bağlantı: kökü listele, son yayının özetini ve bakım sayfasını indir (yoksa sorun değil)
-          rm -f kok.txt eski-ozet.txt bakim.htm
-          printf 'cls -1 / > kok.txt\nget /%s/yayin-ozet.txt -o eski-ozet.txt\nget /%s/App_Data/bakim.htm -o bakim.htm\necho bitti\n' "$FTP_KLASORU" "$FTP_KLASORU" > bilgi.lftp
-          bilgi_al() { rm -f kok.txt; oturum no bilgi.lftp && [ -s kok.txt ]; }
+          rm -f kok.txt giris.txt ozet[12].txt bakim[12].htm eski-ozet.txt bakim.htm
+          printf 'cls -1 / > kok.txt && echo tamam > giris.txt\nget /%s/yayin-ozet.txt -o ozet1.txt\nget /%s/App_Data/bakim.htm -o bakim1.htm\nget /yayin-ozet.txt -o ozet2.txt\nget /App_Data/bakim.htm -o bakim2.htm\necho bitti\n' "$FTP_KLASORU" "$FTP_KLASORU" > bilgi.lftp
+          bilgi_al() { rm -f kok.txt giris.txt; oturum no bilgi.lftp && [ -s giris.txt ]; }
           tekrar bilgi_al || { echo "::error::FTP'ye bağlanılamadı (sunucu cevap vermiyor ya da kullanıcı adı / şifre yanlış)."; exit 1; }
-          [ -s kok.txt ] || { echo "::error::FTP kökü okunamadı."; exit 1; }
           echo "FTP kökü:"; tr -d '\r' < kok.txt | sed 's|^/||; s|/$||; s/^/  /'
           # Plesk klasörü büyük harfle açmış olabilir; sunucudaki yazımı kullan
           GERCEK=$(tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -ixF -m1 "$FTP_KLASORU" || true)
-          if [ -n "$GERCEK" ]; then FTP_KLASORU="$GERCEK"; else
+          if [ -n "$GERCEK" ]; then SITE_DIR="/$GERCEK/"; NO=1
+          # Hesap doğrudan site klasörüne açılıyorsa kök, sitenin kendisidir. Aboneliğin kökü ise asla oraya yükleme.
+          elif ! tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -qiE '^(httpdocs|error_docs|logs|.*\.cevikpos\.com)$'; then SITE_DIR="/"; NO=2; else
             echo "::error::FTP kökünde '$FTP_KLASORU' klasörü yok. Plesk'te $SITE_HOST alan adını açın ya da FTP_KLASORU değişkenini doğru klasör adıyla tanımlayın. Sunucuya dokunulmadı."
             exit 1
           fi
-          SITE_DIR="/$FTP_KLASORU/"
+          [ ! -s "ozet$NO.txt" ] || mv "ozet$NO.txt" eski-ozet.txt
+          [ ! -s "bakim$NO.htm" ] || mv "bakim$NO.htm" bakim.htm
           echo "Hedef klasör: $SITE_DIR"
 
           # Değişen dosyalar: sunucudaki yayin-ozet.txt'de son yayının dosya özetleri durur, aynı olanlar yeniden yüklenmez

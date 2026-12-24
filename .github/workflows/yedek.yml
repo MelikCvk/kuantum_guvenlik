@@ -21,7 +21,7 @@ env:
   SITE_URL: https://${{ vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
   FTP_SERVER: 104.247.162.18
   FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}/App_Data
+  FTP_KLASORU: ${{ vars.FTP_KLASORU || vars.SITE_HOST || 'kuantumguvenlik.cevikpos.com' }}
 
 jobs:
   # Gece 03 / 05 / 08 denemeleri: o gün başarılı bir yedek zaten varsa sonraki denemeler hiçbir şey yapmaz.
@@ -57,6 +57,11 @@ jobs:
           echo "::add-mask::$anahtar"
           { echo "YEDEK_ANAHTARI=$anahtar"; echo "ZAMAN=$(TZ=Europe/Istanbul date +%F-%H%M)"; } >> "$GITHUB_ENV"
           sudo apt-get install -y -qq lftp >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null)
+          # Hesap doğrudan site klasörüne açılıyorsa kök "/", değilse alan adının klasörü
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; set cmd:fail-exit yes; cls -1 / > kok.txt; bye" "$FTP_SERVER" || { echo "::error::FTP'ye bağlanılamadı."; exit 1; }
+          ad=$(tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -ixF -m1 "$FTP_KLASORU" || true)
+          if [ -n "$ad" ]; then kok="/$ad/"; elif tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -qixF App_Data; then kok="/"; else echo "::error::Sitenin FTP klasörü bulunamadı."; exit 1; fi
+          { echo "SITE_KOK=$kok"; echo "VERI_DIR=${kok}App_Data"; } >> "$GITHUB_ENV"
 
       - name: Veriyi indir
         env:
