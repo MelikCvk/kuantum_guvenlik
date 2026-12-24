@@ -1,0 +1,125 @@
+# Tek tuşla geri yükleme: Actions → "Geri yükle" → Run workflow. Yalnızca depo sahibi çalıştırabilir.
+# Önce sitenin o anki verisi ayrıca yedeklenir; yükleme sırasında site kısa süre bakım sayfası gösterir.
+name: Geri yükle
+
+on:
+  workflow_dispatch:
+    inputs:
+      tarih:
+        description: 'Hangi günün yedeği? (ör. 2026-12-24) Boş bırakılırsa en son yedek'
+        required: false
+        default: ''
+      eminim:
+        description: 'Site verisi seçilen yedekteki haline dönecek. Eminim'
+        type: boolean
+        required: true
+        default: false
+
+concurrency:
+  group: kuantum-yedek
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  SITE_URL: https://${{ vars.SITE_HOST }}
+  FTP_SERVER: ${{ secrets.FTP_SERVER }}
+  FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+  SITE_KOK: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/
+  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/App_Data
+
+jobs:
+  geri-yukle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Onay
+        if: ${{ !inputs.eminim }}
+        run: |
+          echo "::error::'Eminim' kutusu işaretlenmedi; hiçbir şey değiştirilmedi."
+          exit 1
+
+      - name: Hazırlık
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          anahtar="$(printf %s 'kuantum-yedek' | openssl dgst -sha256 -hmac "$FTP_PASSWORD" | awk '{print $NF}')"
+          echo "::add-mask::$anahtar"
+          { echo "YEDEK_ANAHTARI=$anahtar"; echo "ZAMAN=$(TZ=Europe/Istanbul date +%F-%H%M)"; } >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq lftp >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null)
+
+      - name: Yüklenecek yedeği bul
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARIH: ${{ inputs.tarih }}
+        run: |
+          on_ek="kuantum-yedek-${TARIH}"
+          # Tarih verilmezse en son gece yedeği (geri yükleme öncesi güvenlik kopyaları hariç)
+          if [ -z "$TARIH" ]; then haric='and (.name | contains("geri-yukleme-oncesi") | not)'; else haric=''; fi
+          secilen=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq "[.artifacts[] | select(.expired == false and (.name | startswith(\"$on_ek\")) $haric)] | sort_by(.created_at) | last | \"\(.id) \(.name)\"")
+          [ -n "$secilen" ] && [ "$secilen" != "null null" ] || { echo "::error::'${TARIH:-en son}' için yedek bulunamadı. Mevcut yedekler Actions → Yedek (her gece) sayfasında."; exit 1; }
+          set -- $secilen
+          echo "Seçilen yedek: $2"; echo "SECILEN=$2" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > secilen.zip
+          mkdir secilen && unzip -q secilen.zip -d secilen
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:YEDEK_ANAHTARI -in secilen/*.enc | tar -xzf - -C secilen
+          adet=$(find secilen/App_Data -type f | wc -l)
+          echo "Yedekteki dosya: $adet"
+          [ "$adet" -gt 0 ] || { echo "::error::Yedek boş; geri yükleme yapılmadı."; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          path: depo
+
+      - name: Veritabanını denetle
+        run: |
+          # Yedekteki asıl kopya bozuksa uygulamanın saatlik tutarlı kopyası kullanılır; ikisi de bozuksa geri yükleme yapılmaz.
+          set -o pipefail
+          python3 depo/.github/scripts/db-kontrol.py secilen/App_Data --duzelt | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Önce şimdiki hali yedekle (güvenlik)
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          mkdir -p simdiki/App_Data
+          tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Deneme $i başarısız, 30 sn sonra tekrar deneniyor..."; sleep 30; fi; done; echo "::error::3 denemede de olmadı."; return 1; }
+          tekrar lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; mirror --parallel=4 $VERI_DIR simdiki/App_Data; bye" "$FTP_SERVER"
+          [ "$(find simdiki/App_Data -type f | wc -l)" -gt 0 ] || { echo "::error::Şimdiki hal indirilemedi; güvenlik için geri yükleme yapılmadı."; exit 1; }
+          tar -czf - -C simdiki . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:YEDEK_ANAHTARI -out "kuantum-geri-yukleme-oncesi-$ZAMAN.tar.gz.enc"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kuantum-yedek-geri-yukleme-oncesi-${{ env.ZAMAN }}
+          path: kuantum-geri-yukleme-oncesi-*.enc
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Geri yükle (site kısa süre bakımda)
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          printf '%s' '<!doctype html><meta charset="utf-8"><title>Bakım</title><p style="font-family:sans-serif;text-align:center;margin-top:20vh">Kısa bir bakım yapılıyor, birazdan tekrar deneyin.</p>' > app_offline.htm
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; put app_offline.htm -o ${SITE_KOK}app_offline.htm; bye" "$FTP_SERVER"
+          sleep 5
+          # Yedekteki hale birebir dön: yedekten sonra eklenen dosyalar da kaldırılır (önceki hal az önce yedeklendi).
+          tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Deneme $i başarısız, 30 sn sonra tekrar deneniyor..."; sleep 30; fi; done; echo "::error::3 denemede de olmadı."; return 1; }
+          if ! tekrar lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; mirror -R --delete --parallel=4 secilen/App_Data $VERI_DIR; bye" "$FTP_SERVER"; then
+            echo "::error::Dosyalar yüklenirken hata oluştu. Önceki hal 'geri-yukleme-oncesi' yedeğinde; site bakım sayfasında bırakılmadı."
+            lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; rm -f ${SITE_KOK}app_offline.htm; bye" "$FTP_SERVER"
+            exit 1
+          fi
+          # Bakım sayfası kaldırılınca uygulama yeniden başlar ve geri yüklenen veriyi okur.
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; rm -f ${SITE_KOK}app_offline.htm; bye" "$FTP_SERVER"
+
+      - name: Site açılıyor mu?
+        run: |
+          for i in 1 2 3 4 5 6; do kod=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$SITE_URL/"); [ "$kod" = 200 ] && break; sleep 10; done
+          [ "$kod" = 200 ] || { echo "::error::Site yanıt vermiyor (HTTP $kod)"; exit 1; }
+          {
+            echo "### Geri yükleme tamamlandı"
+            echo "- Yüklenen yedek: \`$SECILEN\`"
+            echo "- Geri yükleme öncesi hal: \`kuantum-yedek-geri-yukleme-oncesi-$ZAMAN\` (gerekirse bunu seçerek geri dönebilirsiniz)"
+          } >> "$GITHUB_STEP_SUMMARY"

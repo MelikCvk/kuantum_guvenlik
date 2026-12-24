@@ -1,0 +1,28 @@
+@page
+@inject SiparisDeposu Siparisler
+@inject BankaDeposu Bankalar
+@{
+    ViewData["Baslik"] = "Özet"; var a = AyarDeposu.Oku(); var o = Siparisler.Ozetle(a.AzStok); var urunler = Katalog.PanelListesi(null, null, false, 0);
+    var adimlar = new (string Ad, string Yol, bool Tamam)[]
+    {
+        ("Firma unvanı, telefon, e-posta ve adres", "/yonetim/ayarlar?bolum=Firma", a.Unvan.Length > 0 && a.Telefon.Length > 0 && a.Eposta.Length > 0 && a.Adres.Length > 0),
+        ("Banka hesabı", "/yonetim/bankalar", Bankalar.Liste().Count > 0),
+        ("En az bir gerçek ürün", "/yonetim/urunler", urunler.Any(u => !u.Ornek)),
+        ("Örnek ürünleri düzenleyin ya da silin", "/yonetim/urunler", urunler.All(u => !u.Ornek)),
+        ("Kargo ücreti", "/yonetim/ayarlar?bolum=Satış", a.KargoUcreti > 0 || a.UcretsizKargo > 0),
+        ("E-posta gönderimi ve bildirim adresi", "/yonetim/ayarlar?bolum=E-posta", a.SmtpSunucu.Length > 0 && a.BildirimEposta.Length > 0),
+        ("Site adresi", "/yonetim/ayarlar?bolum=Yayın ve Google", a.SiteAdresi.Length > 0),
+        ("Sipariş alımını açın", "/yonetim/ayarlar?bolum=Satış", a.SiparisAcik),
+        ("Siteyi ziyaretçilere açın", "/yonetim/ayarlar?bolum=Yayın ve Google", !a.BakimModu),
+    };
+    var kalan = adimlar.Count(x => !x.Tamam);
+}
+<ul class="isler">
+    <li><a href="/yonetim/siparisler?durum=dekont"><b>@o.OnayBekleyen</b> ödeme onayınızı bekliyor</a></li>
+    <li><a href="/yonetim/siparisler?durum=onaylandi"><b>@o.Hazirlanacak</b> sipariş hazırlanacak</a></li>
+    <li><a href="/yonetim/talepler?durum=yeni"><b>@o.YeniTalep</b> yeni hizmet talebi</a></li>
+    <li><a href="/yonetim/urunler?azalan=true"><b>@o.AzalanStok</b> üründe stok azaldı</a></li>
+    <li><a href="/yonetim/siparisler?durum=bekliyor"><b>@o.OdemeBekleyen</b> sipariş ödeme bekliyor</a></li>
+</ul>
+<dl class="tutar dar"><div><dt>Bugün onaylanan satış</dt><dd>@Bicim.Tl(o.Bugun)</dd></div><div><dt>Bu ay onaylanan satış</dt><dd>@Bicim.Tl(o.BuAy)</dd></div></dl>
+@if (kalan > 0) { <section><h2>Yayına kalan @kalan adım</h2><ul class="adimlar">@foreach (var (ad, yol, tamam) in adimlar) { <li class="@(tamam ? "tamam" : "")"><a href="@yol">@ad</a>@(tamam ? " (tamam)" : "")</li> }</ul><p class="soluk">Sözleşme, KVKK ve iade metinleri taslaktır. Satışa başlamadan önce Sayfalar bölümünden bir uzmana kontrol ettirin.</p></section> }

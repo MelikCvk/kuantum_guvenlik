@@ -1,0 +1,125 @@
+# Her gece sitenin verisini (App_Data: ayarlar, içerik, yüklenen görseller) sunucu dışına, şifreli olarak yedekler.
+# Yedekler 30 gün saklanır. Şifre anahtarı FTP_PASSWORD'den türetilir. Geri yükleme: Actions → "Geri yükle".
+name: Yedek (her gece)
+
+on:
+  schedule:
+    - cron: '43 0 * * *'   # 03:43 (İstanbul)
+    - cron: '43 2 * * *'   # 05:43 — önceki deneme başarısızsa tekrar
+    - cron: '43 5 * * *'   # 08:43 — son deneme
+  workflow_dispatch:
+
+concurrency:
+  group: kuantum-yedek
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  SITE_URL: https://${{ vars.SITE_HOST }}
+  FTP_SERVER: ${{ secrets.FTP_SERVER }}
+  FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+  VERI_DIR: /${{ vars.FTP_KLASORU || vars.SITE_HOST }}/App_Data
+
+jobs:
+  # Gece 03 / 05 / 08 denemeleri: o gün başarılı bir yedek zaten varsa sonraki denemeler hiçbir şey yapmaz.
+  kontrol:
+    if: vars.SITE_HOST != ''   # yayına alınana kadar yedek çalışmaz
+    runs-on: ubuntu-latest
+    outputs:
+      gerek: ${{ steps.k.outputs.gerek }}
+    steps:
+      - id: k
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then echo "gerek=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          bas=$(date -u -d @"$(TZ=Europe/Istanbul date -d 'today 00:00' +%s)" +%Y-%m-%dT%H:%M:%SZ)
+          adet=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/yedek.yml/runs?status=success&created=%3E%3D$bas" --jq '.total_count' 2>/dev/null || echo 0)
+          if [ "${adet:-0}" -gt 0 ]; then echo "Bugünün yedeği zaten alınmış; bu deneme atlanıyor."; echo "gerek=false" >> "$GITHUB_OUTPUT"
+          else echo "gerek=true" >> "$GITHUB_OUTPUT"; fi
+
+  yedek:
+    needs: kontrol
+    if: needs.kontrol.outputs.gerek == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hazırlık
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          [ -n "$FTP_PASSWORD" ] || { echo "::error::FTP_PASSWORD secret'ı gerekli."; exit 1; }
+          anahtar="$(printf %s 'kuantum-yedek' | openssl dgst -sha256 -hmac "$FTP_PASSWORD" | awk '{print $NF}')"
+          echo "::add-mask::$anahtar"
+          { echo "YEDEK_ANAHTARI=$anahtar"; echo "ZAMAN=$(TZ=Europe/Istanbul date +%F-%H%M)"; } >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq lftp >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null)
+
+      - name: Veriyi indir
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          mkdir -p yedek/App_Data
+          tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Deneme $i başarısız, 30 sn sonra tekrar deneniyor..."; sleep 30; fi; done; echo "::error::3 denemede de olmadı."; return 1; }
+          tekrar lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "set ftp:ssl-force true; set ssl:verify-certificate no; set net:timeout 30; set net:max-retries 5; set net:reconnect-interval-base 10; mirror --parallel=2 $VERI_DIR yedek/App_Data; bye" "$FTP_SERVER"
+          adet=$(find yedek/App_Data -type f | wc -l)
+          echo "Dosya: $adet, boyut: $(du -sh yedek/App_Data | cut -f1)"
+          [ "$adet" -gt 0 ] || { echo "::error::App_Data boş geldi; yedek alınmadı."; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          path: depo
+
+      - name: Doğrula (veritabanı sağlam mı)
+        run: |
+          # Site çalışırken alınan kopya tutarsız olabilir; uygulamanın saatlik tutarlı kopyası da yedekte.
+          # İkisi de bozuksa yedek başarısız sayılır (gece 05 ve 08 denemeleri yeniden dener).
+          set -o pipefail
+          python3 depo/.github/scripts/db-kontrol.py yedek/App_Data | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Doğrula (JSON dosyaları okunabiliyor mu)
+        run: |
+          bozuk=0
+          while IFS= read -r -d '' f; do jq empty "$f" 2>/dev/null || { echo "::warning::Okunamayan JSON: $f"; bozuk=$((bozuk+1)); }; done < <(find yedek/App_Data -name '*.json' -print0)
+          echo "JSON dosyası: $(find yedek/App_Data -name '*.json' | wc -l), okunamayan: $bozuk"
+
+      - name: Şifrele ve doğrula
+        run: |
+          tar -czf - -C yedek . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:YEDEK_ANAHTARI -out "kuantum-$ZAMAN.tar.gz.enc"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:YEDEK_ANAHTARI -in "kuantum-$ZAMAN.tar.gz.enc" | tar -tzf - > /dev/null
+          ls -lh kuantum-*.enc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kuantum-yedek-${{ env.ZAMAN }}
+          path: kuantum-*.enc
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Google Drive kopyası
+        continue-on-error: true
+        env:
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          GDRIVE_CONFIG: ${{ secrets.GDRIVE_CONFIG }}
+        run: |
+          # İki yol: GDRIVE_TOKEN (rclone authorize "drive" çıktısı) ya da GDRIVE_CONFIG
+          # (kendi Google bağlantısıyla "rclone config show drive" çıktısının tamamı).
+          if [ -z "$GDRIVE_TOKEN" ] && [ -z "$GDRIVE_CONFIG" ]; then echo "Drive anahtarı tanımlı değil; Drive kopyası atlandı."; exit 0; fi
+          sudo apt-get install -y -qq rclone >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null)
+          if [ -n "$GDRIVE_CONFIG" ]; then
+            mkdir -p ~/.config/rclone && printf '%s\n' "$GDRIVE_CONFIG" > ~/.config/rclone/rclone.conf
+            grep -q '^\[drive\]' ~/.config/rclone/rclone.conf || { echo "::warning::GDRIVE_CONFIG içinde [drive] bölümü yok."; exit 0; }
+          else
+            export RCLONE_CONFIG_DRIVE_TYPE=drive RCLONE_CONFIG_DRIVE_SCOPE=drive RCLONE_CONFIG_DRIVE_TOKEN="$GDRIVE_TOKEN"
+          fi
+          hedef="drive:Kuantum Yedekler/site"
+          tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Deneme $i başarısız, 30 sn sonra tekrar deneniyor..."; sleep 30; fi; done; echo "::error::3 denemede de olmadı."; return 1; }
+          tekrar rclone copy --no-traverse --retries 5 --low-level-retries 20 kuantum-*.enc "$hedef"
+          rclone delete --min-age 30d "$hedef"
+          echo "Drive: $(rclone lsf "$hedef" | wc -l) yedek ($hedef)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Özet
+        run: |
+          echo "Yedek alındı: kuantum-yedek-$ZAMAN ($(find yedek/App_Data -type f | wc -l) dosya, 30 gün saklanır)." >> "$GITHUB_STEP_SUMMARY"

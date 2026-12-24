@@ -1,0 +1,26 @@
+@page "/urunler"
+@model UrunlerModel
+@{
+    ViewData["Baslik"] = Model.Baslik;
+    ViewData["Aciklama"] = Model.Kategori?.Aciklama;
+    ViewData["Kanonik"] = Model.Kategori is { } kt ? "/kategori/" + kt.Slug : "/urunler";
+    string Adres(int s) => "?" + string.Join('&', Request.Query.Where(q => q.Key != "sayfa").Select(q => $"{q.Key}={Uri.EscapeDataString(q.Value.ToString())}").Append("sayfa=" + s));
+}
+<div class="kap bolum">
+    <h1>@Model.Baslik</h1>
+    <nav class="cipler" aria-label="Kategoriler"><a href="/urunler" aria-current="@(Model.Kategori is null ? "page" : null)">Hepsi</a>@foreach (var k in Katalog.Kategoriler()) { <a href="/kategori/@k.Slug" aria-current="@(k.Slug == Model.Slug ? "page" : null)">@k.Ad</a> }</nav>
+    <form class="suzgec" method="get">
+        @if (Model.Ara.Length > 0) { <input type="hidden" name="ara" value="@Model.Ara"> }
+        @if (Model.Markalar.Count > 0) { <label>Marka<select name="marka"><option value="">Hepsi</option>@foreach (var m in Model.Markalar) { <option selected="@(m == Model.Marka)">@m</option> }</select></label> }
+        <label>En az (TL)<input name="enAz" inputmode="decimal" value="@Model.EnAz" size="7"></label>
+        <label>En çok (TL)<input name="enCok" inputmode="decimal" value="@Model.EnCok" size="7"></label>
+        <label>Sırala<select name="sirala"><option value="">Önerilen</option><option value="ucuz" selected="@(Model.Sirala == "ucuz")">Önce ucuz</option><option value="pahali" selected="@(Model.Sirala == "pahali")">Önce pahalı</option><option value="yeni" selected="@(Model.Sirala == "yeni")">Önce yeni</option></select></label>
+        <label class="onay"><input type="checkbox" name="stokta" value="true" checked="@Model.Stokta">Stokta olanlar</label>
+        <label class="onay"><input type="checkbox" name="indirimli" value="true" checked="@Model.Indirimli">İndirimdekiler</label>
+        <button class="dugme ikincil">Uygula</button>
+    </form>
+    <p class="soluk">@Model.Toplam ürün</p>
+    @if (Model.Liste.Count == 0) { <div class="bos"><p>Bu seçimlere uyan ürün yok.</p><a class="dugme ikincil" href="/urunler">Bütün ürünlere bakın</a></div> }
+    <div class="izgara">@foreach (var u in Model.Liste) { <partial name="_UrunKarti" model="u" /> }</div>
+    @if (Model.SayfaSayisi > 1) { <nav class="sayfalar" aria-label="Sayfalar">@if (Model.Sayfa > 1) { <a href="@Adres(Model.Sayfa - 1)">Önceki</a> }<span>@Model.Sayfa / @Model.SayfaSayisi</span>@if (Model.Sayfa < Model.SayfaSayisi) { <a href="@Adres(Model.Sayfa + 1)">Sonraki</a> }</nav> }
+</div>

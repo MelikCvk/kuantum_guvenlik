@@ -1,0 +1,5 @@
+@page "/hata"
+@attribute [Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryToken]
+@{ var kod = HttpContext.Request.Query["kod"].ToString(); if (kod.Length == 0) { kod = Response.StatusCode.ToString(); } ViewData["Baslik"] = kod == "404" ? "Sayfa bulunamadı" : "Bir sorun oluştu"; ViewData["Gizli"] = true; }
+<div class="kap bolum dar">@if (kod == "404") { <h1>Bu sayfa yok</h1><p>Adres değişmiş ya da ürün kaldırılmış olabilir.</p> } else if (kod == "400") { <h1>Form gönderilemedi</h1><p>Sayfa uzun süre açık kalmış olabilir. Geri dönüp sayfayı yenileyin ve tekrar deneyin.</p> } else { <h1>Bir sorun oluştu</h1><p>Biraz sonra tekrar deneyin.</p> }<a class="dugme" href="/urunler">Ürünlere bakın</a></div>
+@functions { public void OnGet() { } }

@@ -1,0 +1,5 @@
+@page
+@model GirisModel
+@{ ViewData["Baslik"] = "Yönetim girişi"; }
+<form method="post" class="form dar"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<label>Kullanıcı adı<input name="ad" autocomplete="username" required></label><label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme">Giriş yap</button></form>

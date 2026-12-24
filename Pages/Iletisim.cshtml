@@ -1,0 +1,12 @@
+@page "/iletisim"
+@{ ViewData["Baslik"] = "İletişim"; ViewData["Kanonik"] = "/iletisim"; var a = AyarDeposu.Oku(); }
+<div class="kap bolum dar"><h1>İletişim</h1>
+    <table class="ozellik">
+        @if (a.Telefon.Length > 0) { <tr><th scope="row">Telefon</th><td><a href="tel:@a.Telefon.Replace(" ", "")">@a.Telefon</a></td></tr> }
+        @if (a.WhatsAppBaglantisi() is { } w) { <tr><th scope="row">WhatsApp</th><td><a href="@w" rel="noopener">@a.WhatsApp</a></td></tr> }
+        @if (a.Eposta.Length > 0) { <tr><th scope="row">E-posta</th><td><a href="mailto:@a.Eposta">@a.Eposta</a></td></tr> }
+        @if (a.Adres.Length > 0) { <tr><th scope="row">Adres</th><td>@a.Adres<br><a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(a.Adres)" rel="noopener">Haritada açın</a></td></tr> }
+        @if (a.CalismaSaatleri.Length > 0) { <tr><th scope="row">Çalışma saatleri</th><td>@a.CalismaSaatleri</td></tr> }
+        @if (a.Unvan.Length > 0) { <tr><th scope="row">Ticari unvan</th><td>@a.Unvan</td></tr> } @if (a.Vergi.Length > 0) { <tr><th scope="row">Vergi</th><td>@a.Vergi</td></tr> }
+    </table>
+    <p><a class="dugme" href="/hizmet-talebi">Keşif ya da servis isteyin</a></p></div>

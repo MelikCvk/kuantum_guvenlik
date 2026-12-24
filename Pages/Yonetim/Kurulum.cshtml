@@ -1,0 +1,6 @@
+@page
+@model KurulumModel
+@{ ViewData["Baslik"] = "Yönetici hesabını oluşturun"; }
+<form method="post" class="form dar"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<p>Kurulum kodu sunucuda <b>App_Data/kurulum-kodu.txt</b> dosyasında yazıyor (Plesk → Dosya Yöneticisi).</p>
+<label>Kurulum kodu<input name="kod" autocomplete="off" required></label><label>Kullanıcı adı<input name="ad" autocomplete="username" required></label><label>Şifre <small>en az 10 karakter</small><input name="sifre" type="password" autocomplete="new-password" minlength="10" required></label><button class="dugme">Hesabı oluştur</button></form>

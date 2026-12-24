@@ -1,0 +1,11 @@
+@page
+@inject SiparisDeposu Siparisler
+@{
+    ViewData["Baslik"] = "Siparişler"; var durum = Request.Query["durum"].ToString(); var ara = Request.Query["ara"].ToString(); var sayfa = int.TryParse(Request.Query["sayfa"], out var sn) ? Math.Clamp(sn, 1, 10000) : 1;
+    var l = Siparisler.Listele(durum, ara, sayfa); string Bag(int s) => $"?durum={durum}&ara={Uri.EscapeDataString(ara)}&sayfa={s}";
+}
+<nav class="cipler" aria-label="Durum"><a href="/yonetim/siparisler" aria-current="@(durum == "" ? "page" : null)">Hepsi</a>@foreach (var (k, v) in Durumlar.Adlar) { <a href="?durum=@k" aria-current="@(durum == k ? "page" : null)">@v</a> }</nav>
+<form class="suzgec"><input type="hidden" name="durum" value="@durum"><label>Numara, ad ya da telefon<input type="search" name="ara" value="@ara"></label><button class="dugme ikincil">Ara</button></form>
+@if (l.Count == 0) { <div class="bos"><p>Burada sipariş yok.</p></div> }
+<ul class="liste">@foreach (var s in l.Take(50)) { <li><a href="/yonetim/siparis/@s.Id"><span><b>@s.No</b> @s.AdSoyad<small>@Saat.Yaz(s.Olusturma), @s.Ilce / @s.Il</small></span><span class="sag"><b>@Bicim.Tl(s.Toplam)</b><span class="durum @Durumlar.Renk(s.Durum)">@Durumlar.Adlar[s.Durum]</span></span></a></li> }</ul>
+@if (sayfa > 1 || l.Count > 50) { <nav class="sayfalar">@if (sayfa > 1) { <a href="@Bag(sayfa - 1)">Önceki</a> } @if (l.Count > 50) { <a href="@Bag(sayfa + 1)">Sonraki</a> }</nav> }

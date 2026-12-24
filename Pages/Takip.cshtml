@@ -1,0 +1,6 @@
+@page "/siparis-takip"
+@model TakipModel
+@{ ViewData["Baslik"] = "Sipariş takibi"; }
+<div class="kap bolum dar"><h1>Sipariş takibi</h1><p>Sipariş numaranız ve siparişte yazdığınız telefonla sorgulayın.</p>
+    <form method="post" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+        <label>Sipariş numarası<input name="no" inputmode="numeric" value="@Model.No" required></label><label>Telefon<input name="telefon" type="tel" autocomplete="tel" value="@Model.Telefon" required></label><button class="dugme">Siparişi göster</button></form></div>

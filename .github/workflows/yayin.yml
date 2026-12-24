@@ -1,0 +1,188 @@
+# main dalına her push'ta testleri çalıştırır, siteyi derler ve kendi alan adına (Plesk, FTPS) yükler.
+# Secret'lar (GitHub → Settings → Secrets and variables → Actions):
+#   FTP_PASSWORD  yükleme için zorunlu; tanımlı değilse yalnızca test + derleme yapılır, sunucuya dokunulmaz
+#   FTP_USERNAME  zorunlu
+#   FTP_SERVER    zorunlu (sunucu adresi)
+# Değişkenler (aynı sayfada Variables sekmesi):
+#   SITE_HOST     yayın için zorunlu: alan adı (https:// olmadan)
+#   FTP_KLASORU   alt alan adının FTP'deki klasörü (yoksa SITE_HOST ile aynı; ayrı abonelikse genellikle "httpdocs")
+# Sunucudaki App_Data klasörüne (veritabanı) hiçbir zaman yazılmaz.
+name: Kuantum Güvenlik yayını
+
+on:
+  push:
+    branches: [main]
+    # Yedek iş akışları değişince site yeniden yayınlanmaz
+    paths-ignore: ['.github/workflows/yedek.yml', '.github/workflows/geri-yukle.yml']
+  workflow_dispatch:
+    inputs:
+      hepsi:
+        description: 'Değişmeyenler dahil bütün dosyaları yeniden yükle'
+        type: boolean
+        default: false
+
+concurrency:
+  group: kuantum-yayin
+  cancel-in-progress: false
+
+jobs:
+  yayin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_KLASORU: ${{ vars.FTP_KLASORU || vars.SITE_HOST }}
+      SITE_HOST: ${{ vars.SITE_HOST }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Testler
+        run: dotnet test tests/Guvenlik.Testler/Guvenlik.Testler.csproj
+
+      - name: Yayın paketini oluştur
+        run: |
+          set -euo pipefail
+          dotnet publish Guvenlik.csproj -c Release -o yayin -p:UseAppHost=false
+          # App_Data pakete girerse sunucudaki veritabanı ezilir; asla izin verme
+          if [ -e yayin/App_Data ]; then echo "::error::App_Data yayın paketine girmiş, yükleme durduruldu."; exit 1; fi
+          # Sunucu Windows: SQLite'ın diğer işletim sistemleri için dosyaları gereksiz (~45 MB)
+          find yayin/runtimes -mindepth 1 -maxdepth 1 ! -name 'win-x64' ! -name 'win-x86' -exec rm -rf {} +
+          du -sh yayin
+          find yayin -type f | sort
+
+      - name: FTP şifresi tanımlı mı
+        id: hazir
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_PASSWORD" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_SERVER" ] || [ -z "$SITE_HOST" ]; then
+            echo "::warning::FTP_SERVER, FTP_USERNAME, FTP_PASSWORD secret'ları ya da SITE_HOST değişkeni eksik (Settings → Secrets and variables → Actions). Test ve derleme yapıldı, sunucuya yükleme atlandı."
+            echo "evet=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "evet=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: lftp kur
+        if: steps.hazir.outputs.evet == 'true'
+        run: sudo apt-get install -y -qq lftp >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null)
+
+      - name: Sunucuya yükle
+        if: steps.hazir.outputs.evet == 'true'
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Bütün yükleme TEK FTP bağlantısında yapılır (önceden her dosya ayrı bağlantıydı; sunucunun
+          # güvenlik duvarı kısa sürede çok bağlantı görünce IP'yi bir süre engelleyip zaman aşımına düşürüyordu).
+          AYAR="set ftp:ssl-force true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 30; set net:max-retries 4; set net:reconnect-interval-base 15; set net:reconnect-interval-multiplier 2; set xfer:clobber on"
+          case "$FTP_SERVER" in ftp://*) FTP_URL="$FTP_SERVER" ;; *) FTP_URL="ftp://$FTP_SERVER" ;; esac
+          oturum() { lftp -u "$FTP_USERNAME,$FTP_PASSWORD" -e "$AYAR; set cmd:fail-exit $1; source $2; bye" "$FTP_SERVER"; }
+          tekrar() { for i in 1 2 3; do "$@" && return 0; if [ "$i" -lt 3 ]; then echo "Bağlantı denemesi $i olmadı, $((i * 45)) sn sonra tekrar..." >&2; sleep $((i * 45)); fi; done; return 1; }
+
+          # 1. bağlantı: kökü listele, son yayının özetini ve bakım sayfasını indir (yoksa sorun değil)
+          rm -f kok.txt eski-ozet.txt bakim.htm
+          printf 'cls -1 / > kok.txt\nget /%s/yayin-ozet.txt -o eski-ozet.txt\nget /%s/App_Data/bakim.htm -o bakim.htm\necho bitti\n' "$FTP_KLASORU" "$FTP_KLASORU" > bilgi.lftp
+          bilgi_al() { rm -f kok.txt; oturum no bilgi.lftp && [ -s kok.txt ]; }
+          tekrar bilgi_al || { echo "::error::FTP'ye bağlanılamadı (sunucu cevap vermiyor ya da kullanıcı adı / şifre yanlış)."; exit 1; }
+          [ -s kok.txt ] || { echo "::error::FTP kökü okunamadı."; exit 1; }
+          echo "FTP kökü:"; tr -d '\r' < kok.txt | sed 's|^/||; s|/$||; s/^/  /'
+          if ! tr -d '\r' < kok.txt | sed 's|^/||; s|/$||' | grep -qxF "$FTP_KLASORU"; then
+            echo "::error::FTP kökünde '$FTP_KLASORU' klasörü yok. Plesk'te $SITE_HOST alan adını açın ya da FTP_KLASORU değişkenini doğru klasör adıyla tanımlayın. Sunucuya dokunulmadı."
+            exit 1
+          fi
+          SITE_DIR="/$FTP_KLASORU/"
+          echo "Hedef klasör: $SITE_DIR"
+
+          # Değişen dosyalar: sunucudaki yayin-ozet.txt'de son yayının dosya özetleri durur, aynı olanlar yeniden yüklenmez
+          (cd yayin && find . -type f -print0 | sort -z | xargs -0 sha256sum | sed 's|  \./|  |') > yeni-ozet.txt
+          if [ "${{ inputs.hepsi }}" = "true" ] || [ ! -f eski-ozet.txt ]; then : > eski-ozet.txt; fi
+          comm -23 <(sort yeni-ozet.txt) <(sort eski-ozet.txt) | sed 's/^[0-9a-f]*  //' | sort > degisen.txt
+          grep '^wwwroot/' degisen.txt > statik.txt || true
+          grep -v '^wwwroot/' degisen.txt | grep -vx 'web.config' > uygulama.txt || true
+          grep -qx 'web.config' degisen.txt && WEBCONFIG=1 || WEBCONFIG=0
+          echo "Değişen: $(wc -l < statik.txt) statik dosya, $(( $(wc -l < uygulama.txt) + WEBCONFIG )) uygulama dosyası (toplam $(wc -l < yeni-ozet.txt))"
+
+          BAKIM=deploy/app_offline.htm
+          if [ -s bakim.htm ] && grep -q '</html>' bakim.htm; then BAKIM=bakim.htm; echo "Bakım sayfası: yönetim ayarlarıyla"; else echo "Bakım sayfası: varsayılan"; fi
+
+          # 2. bağlantı: bütün yükleme (bir komut bile olmazsa durur)
+          q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/"/\\"/g')"; }
+          koy() { echo "put $(q "$1") -o $(q "$2")"; }
+          cat statik.txt uygulama.txt > hepsi.txt
+          if [ "$WEBCONFIG" = 1 ]; then echo web.config >> hepsi.txt; fi
+          UYGULAMA=0; { [ -s uygulama.txt ] || [ "$WEBCONFIG" = 1 ]; } && UYGULAMA=1
+          {
+            echo "mkdir -p -f $(q "${SITE_DIR}App_Data")"
+            { xargs -r -n1 dirname < hepsi.txt | sort -u | grep -vx '.' || true; } | while read -r d; do echo "mkdir -p -f $(q "${SITE_DIR}$d")"; done
+            # A) Görsel, stil, betik: site açıkken (IIS bunları kilitlemez)
+            while IFS= read -r f; do koy "yayin/$f" "${SITE_DIR}$f"; done < statik.txt
+            if [ "$UYGULAMA" = 1 ]; then
+              # B) Bakım sayfası: IIS uygulamayı durdurur, DLL kilitleri kalkar
+              koy "$BAKIM" "${SITE_DIR}app_offline.htm"
+              echo "sleep 10"
+              while IFS= read -r f; do koy "yayin/$f" "${SITE_DIR}$f"; done < uygulama.txt
+              if [ "$WEBCONFIG" = 1 ]; then koy yayin/web.config "${SITE_DIR}web.config"; fi
+            fi
+          } > yukle.lftp
+          echo "Tek bağlantıda $(grep -c '^put ' yukle.lftp) dosya yüklenecek."
+          tekrar oturum yes yukle.lftp || { echo "::error::Yükleme tamamlanamadı."; exit 1; }
+
+          # 3. bağlantı: sunucudaki boyutlar yerel dosyalarla aynı mı? Yarım kalan varsa yeniden yükle (en fazla 3 tur)
+          eksikleri_bul() {
+            printf 'find -l %s > uzak.txt\necho bitti\n' "$(q "$SITE_DIR")" > liste.lftp
+            rm -f uzak.txt; tekrar oturum no liste.lftp && [ -s uzak.txt ] || { echo "::error::Sunucudaki dosyalar listelenemedi."; exit 1; }
+            # Satır: izinler [sahip] boyut YYYY-AA-GG SS:DD:SS yol  → boyutu tarihin hemen önündeki alandan al (liste biçimi sunucuya göre değişebilir)
+            awk -v kok="$SITE_DIR" '{ for (i = 2; i <= NF; i++) if ($i ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) break; if (i > NF || i + 2 > NF) next;
+              yol = $0; for (j = 0; j < i + 1; j++) sub(/^[^ ]+ +/, "", yol); if (yol ~ /\/$/) next; sub("^" kok, "", yol); print $(i - 1) "\t" yol }' uzak.txt | sort -t$'\t' -k2 > uzak-boyut.txt
+            : > eksik.txt
+            while IFS= read -r f; do
+              yerel=$(stat -c%s "yayin/$f"); uzak=$(awk -F'\t' -v y="$f" '$2 == y { print $1 }' uzak-boyut.txt)
+              [ "$yerel" = "$uzak" ] || { echo "$f (yerel $yerel, sunucu ${uzak:-yok})"; echo "$f" >> eksik.txt; }
+            done < hepsi.txt
+          }
+          for tur in 1 2 3; do
+            eksikleri_bul
+            if [ "$tur" = 1 ] && [ -s eksik.txt ] && [ "$(wc -l < eksik.txt)" = "$(wc -l < hepsi.txt)" ] && ! cut -f2 uzak-boyut.txt | grep -qxF -f hepsi.txt; then
+              echo "::warning::Sunucunun dosya listesi okunamadı (biçim farklı); boyut doğrulaması atlandı."; head -3 uzak.txt; break
+            fi
+            [ -s eksik.txt ] || { echo "Doğrulandı: $(wc -l < hepsi.txt) dosyanın hepsi tam."; break; }
+            if [ "$tur" = 3 ]; then echo "::error::$(wc -l < eksik.txt) dosya 3 denemede de tam yüklenemedi; site bakım sayfasında bırakıldı."; exit 1; fi
+            # Yarım kalanlar dosya dosya, ayrı araçla (curl) yeniden yüklenir
+            echo "$(wc -l < eksik.txt) dosya eksik/yarım, yeniden yükleniyor..."
+            while IFS= read -r f; do
+              ok=0
+              for i in 1 2 3 4 5; do
+                if curl -fsS --ssl-reqd -k --ftp-pasv --ftp-create-dirs --connect-timeout 20 --max-time 240 \
+                     -u "$FTP_USERNAME:$FTP_PASSWORD" -T "yayin/$f" "$FTP_URL${SITE_DIR}$f"; then ok=1; break; fi
+                sleep $((i * 5))
+              done
+              [ "$ok" = 1 ] || { echo "::error::Yüklenemedi: $f"; exit 1; }
+            done < eksik.txt
+          done
+
+          # 4. bağlantı: bakım sayfasını kaldır (site yeni sürümle açılır), sonra bu yayının özetini yaz
+          { if [ "$UYGULAMA" = 1 ]; then echo "rm -f $(q "${SITE_DIR}app_offline.htm")"; fi; koy yeni-ozet.txt "${SITE_DIR}yayin-ozet.txt"; } > bitir.lftp
+          tekrar oturum yes bitir.lftp || { echo "::error::Son adım olmadı; site bakım sayfasında kalmış olabilir."; exit 1; }
+          echo "Yüklendi: $(wc -l < statik.txt) statik + $(( $(wc -l < uygulama.txt) + WEBCONFIG )) uygulama dosyası"
+
+      - name: Siteyi kontrol et
+        if: steps.hazir.outputs.evet == 'true'
+        run: |
+          kod=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 --retry 5 --retry-delay 5 \
+            --resolve "$SITE_HOST:443:$FTP_SERVER" "https://$SITE_HOST/saglik" || true)
+          echo "https://$SITE_HOST/saglik → HTTP $kod"
+          if [ "$kod" = "503" ]; then
+            echo "::warning::Site açıldı ama App_Data klasörüne yazma izni yok. Plesk → Dosya Yöneticisi → $FTP_KLASORU/App_Data → İzinler: uygulama havuzu kullanıcısına yazma izni verin."
+          elif [ "$kod" != "200" ]; then
+            echo "::error::Beklenmeyen yanıt: HTTP $kod"; exit 1
+          fi
+
+      - name: Hata olursa
+        if: failure() && steps.hazir.outputs.evet == 'true'
+        run: echo "::warning::Yükleme yarıda kaldıysa site bakım sayfasında kalmış olabilir. Actions → bu çalışma → Re-run jobs ile tekrar deneyin."

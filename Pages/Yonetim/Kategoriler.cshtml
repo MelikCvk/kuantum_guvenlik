@@ -1,0 +1,9 @@
+@page
+@model KategorilerModel
+@{ ViewData["Baslik"] = "Kategoriler"; var ikonlar = new Dictionary<string, string> { ["kamera"] = "Bullet kamera", ["dome"] = "Dome kamera", ["wifi"] = "Wi-Fi kamera", ["bebek"] = "Bebek kamerası", ["solar"] = "Solar kamera", ["kayit"] = "Kayıt cihazı", ["paket"] = "Paket", ["alarm"] = "Alarm", ["gecis"] = "Geçiş", ["kablo"] = "Kablo" }; }
+@foreach (var k in Katalog.Kategoriler(true).Append(new Kategori { Sira = 99 }))
+{
+    <details class="kart" open="@(k.Id == 0 ? null : false)"><summary>@(k.Id == 0 ? "Yeni kategori ekle" : $"{k.Ad}, {k.UrunSayisi} ürün{(k.Aktif ? "" : ", gizli")}")</summary>
+    <form method="post" class="form"><input type="hidden" name="Id" value="@k.Id"><div class="yan"><label>Ad<input name="Ad" value="@k.Ad" maxlength="60" required></label><label>Çizim<select name="Ikon">@foreach (var (x, y) in ikonlar) { <option value="@x" selected="@(x == k.Ikon)">@y</option> }</select></label><label>Sıra<input type="number" name="Sira" value="@k.Sira"></label></div><label>Açıklama<input name="Aciklama" value="@k.Aciklama" maxlength="160"></label><label class="onay"><input type="checkbox" name="Aktif" value="true" checked="@k.Aktif">Sitede görünsün</label>
+    <p class="dugmeler"><button class="dugme">Kaydet</button>@if (k.Id > 0) { <button class="dugme tehlike" asp-page-handler="Sil" formnovalidate>Sil</button> }</p></form></details>
+}

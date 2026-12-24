@@ -1,0 +1,35 @@
+@page "/siparis-ver"
+@model SiparisVerModel
+@{ ViewData["Baslik"] = "Sipariş ver"; ViewData["Gizli"] = true; }
+<div class="kap bolum">
+    <h1>Sipariş bilgileri</h1>
+    <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
+    <form method="post" class="ikili" data-tek>
+        <div class="form">
+            <input type="hidden" asp-for="IstekKodu"><input type="hidden" name="GorulenToplam" value="@Model.Ozet.Toplam">
+            <fieldset><legend>İletişim</legend>
+                <label>Ad soyad<input asp-for="F.AdSoyad" autocomplete="name" required><span asp-validation-for="F.AdSoyad"></span></label>
+                <div class="yan"><label>Telefon<input asp-for="F.Telefon" type="tel" autocomplete="tel" required><span asp-validation-for="F.Telefon"></span></label>
+                <label>E-posta<input asp-for="F.Eposta" type="email" autocomplete="email" required><span asp-validation-for="F.Eposta"></span></label></div>
+            </fieldset>
+            <fieldset><legend>Teslimat adresi</legend>
+                <div class="yan"><label>İl<input asp-for="F.Il" autocomplete="address-level1" required><span asp-validation-for="F.Il"></span></label><label>İlçe<input asp-for="F.Ilce" autocomplete="address-level2" required><span asp-validation-for="F.Ilce"></span></label></div>
+                <label>Açık adres<textarea asp-for="F.Adres" rows="3" autocomplete="street-address" required></textarea><span asp-validation-for="F.Adres"></span></label>
+            </fieldset>
+            <fieldset><legend>Fatura</legend>
+                <label class="onay"><input type="checkbox" name="F.Kurumsal" value="true" checked="@Model.F.Kurumsal" data-ac="kurumsal">Şirket adına fatura istiyorum</label>
+                <div id="kurumsal"><label>Şirket unvanı<input asp-for="F.Unvan" autocomplete="organization"><span asp-validation-for="F.Unvan"></span></label>
+                <div class="yan"><label>Vergi dairesi<input asp-for="F.VergiDairesi"><span asp-validation-for="F.VergiDairesi"></span></label><label>Vergi numarası<input asp-for="F.VergiNo" inputmode="numeric"><span asp-validation-for="F.VergiNo"></span></label></div></div>
+            </fieldset>
+            <label>Sipariş notu <small>isteğe bağlı</small><textarea asp-for="F.MusteriNotu" rows="2"></textarea><span asp-validation-for="F.MusteriNotu"></span></label>
+        </div>
+        <aside class="ozet">
+            <ul class="kalemler">@foreach (var s in Model.Ozet.Satirlar) { <li><span>@s.Adet × @s.Urun.Ad@(s.Montaj ? " (montajlı)" : "")</span><span>@Bicim.Tl(s.UrunTutari + s.MontajTutari)</span></li> }</ul>
+            <partial name="_Ozet" model="Model.Ozet" />
+            <p>Ödeme havale ya da EFT ile. Hesap bilgileri siparişten sonra ekrana gelir.</p>
+            <label class="onay"><input type="checkbox" name="Onay" value="true" required><span><a href="/sayfa/on-bilgilendirme" target="_blank">Ön bilgilendirme formunu</a> ve <a href="/sayfa/mesafeli-satis-sozlesmesi" target="_blank">mesafeli satış sözleşmesini</a> okudum, onaylıyorum.</span></label><span asp-validation-for="Onay"></span>
+            <button class="dugme tam">Ödeme yükümlülüğüyle sipariş ver</button>
+            <p class="soluk">Bilgileriniz <a href="/sayfa/kvkk" target="_blank">KVKK aydınlatma metnine</a> göre işlenir.</p>
+        </aside>
+    </form>
+</div>

@@ -1,0 +1,7 @@
+@page
+@model HesapModel
+@inject Veritabani Db
+@{ ViewData["Baslik"] = "Hesap"; using var b = Db.Ac(); var kayitlar = Dapper.SqlMapper.Query<Kayit>(b, "SELECT * FROM Kayit ORDER BY Id DESC LIMIT 100"); }
+<form method="post" class="form dar"><h2>Şifre değiştir</h2><label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label><label>Yeni şifre <small>en az 10 karakter</small><input name="yeni" type="password" autocomplete="new-password" minlength="10" required></label><label>Yeni şifre, tekrar<input name="tekrar" type="password" autocomplete="new-password" required></label><button class="dugme">Şifreyi değiştir</button></form>
+<form method="post" asp-page-handler="Cikis"><button class="dugme cizgili">Çıkış yap</button></form>
+<h2>Son işlemler</h2><ol class="gecmis">@foreach (var k in kayitlar) { <li>@k.Ne <time>@k.Kim, @Saat.Yaz(k.Zaman)</time></li> }</ol>

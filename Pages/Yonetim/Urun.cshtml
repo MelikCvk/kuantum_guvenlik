@@ -1,0 +1,21 @@
+@page "{id:long?}"
+@model PanelUrunModel
+@{ ViewData["Baslik"] = Model.U.Id == 0 ? "Yeni ürün" : Model.U.Ad; var u = Model.U; }
+@if (u.Ornek) { <p class="bilgi">Bu bir örnek ürün. Kaydettiğinizde gerçek ürüne döner ve satışa açılır.</p> }
+<form method="post" enctype="multipart/form-data" class="form">
+    <div asp-validation-summary="All" class="hatalar" role="alert"></div><input type="hidden" name="EskiStok" value="@Model.EskiStok">
+    <label>Ürün adı<input asp-for="U.Ad" required></label>
+    <div class="yan"><label>Kategori<select asp-for="U.KategoriId">@foreach (var k in Katalog.Kategoriler(true)) { <option value="@k.Id">@k.Ad</option> }</select></label><label>Marka<input asp-for="U.Marka"></label><label>Ürün kodu<input asp-for="U.StokKodu"></label></div>
+    <div class="yan"><label>Fiyat, KDV dahil (TL)<input name="Fiyat" value="@Model.Fiyat" inputmode="decimal" required></label><label>İndirim öncesi fiyat (TL) <small>isteğe bağlı</small><input name="EskiFiyat" value="@Model.EskiFiyat" inputmode="decimal"></label><label>KDV oranı (%)<input asp-for="U.KdvOrani" type="number" min="0" max="50"></label></div>
+    <p class="soluk">İndirim öncesi fiyata, ürünün indirimden önceki 30 gündeki en düşük fiyatını yazın.</p>
+    <div class="yan"><label>Stok<input asp-for="U.Stok" type="number" min="0" required></label><label>Montaj bedeli, adet başına (TL) <small>montaj yoksa boş</small><input name="MontajFiyat" value="@Model.MontajFiyat" inputmode="decimal"></label></div>
+    <label>Kısa açıklama<input asp-for="U.KisaAciklama"></label>
+    <label>Teknik özellikler <small>her satır “Özellik: Değer”</small><textarea asp-for="U.Ozellikler" rows="6"></textarea></label>
+    <label>Açıklama <small>“## ” başlık, “- ” madde yapar</small><textarea asp-for="U.Aciklama" rows="6"></textarea></label>
+    <fieldset><legend>Fotoğraflar</legend>
+        @if (u.GorselListesi.Length > 0) { <div class="fotolar">@foreach (var (g, i) in u.GorselListesi.Select((g, i) => (g, i))) { <div><img src="/g/@g" alt="Fotoğraf @(i + 1)"><label>Sıra<input type="number" name="sira_@g" value="@(i + 1)"></label><label class="onay"><input type="checkbox" name="silinecek" value="@g">Sil</label></div> }</div> }
+        <label>Fotoğraf ekleyin <small>birden fazla seçebilirsiniz; ilk fotoğraf kapak olur</small><input type="file" name="fotolar" accept="image/jpeg,image/png,image/webp" multiple data-kucult></label></fieldset>
+    <label class="onay"><input asp-for="U.Aktif">Sitede görünsün</label><label class="onay"><input asp-for="U.OneCikan">Ana sayfada öne çıkar</label>
+    <p class="dugmeler yapisik"><button class="dugme">Kaydet</button>@if (u.Id > 0 && u.Aktif) { <a class="dugme cizgili" href="/urun/@u.Slug">Sitede görün</a> }</p>
+</form>
+@if (u.Id > 0) { <form method="post" asp-page-handler="Sil" asp-route-id="@u.Id" data-sor="Ürün silinsin mi? Geçmiş siparişler etkilenmez."><button class="dugme tehlike">Ürünü sil</button></form> }

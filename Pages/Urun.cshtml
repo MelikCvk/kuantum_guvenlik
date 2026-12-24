@@ -1,0 +1,45 @@
+@page "/urun/{slug}"
+@model UrunModel
+@{
+    var u = Model.Urun; var a = AyarDeposu.Oku(); var kok = Adres.Kok(HttpContext, a);
+    ViewData["Baslik"] = u.Ad; ViewData["Aciklama"] = u.KisaAciklama; ViewData["Kanonik"] = "/urun/" + u.Slug; ViewData["Gizli"] = u.Ornek;
+    if (u.Kapak is not null) { ViewData["Gorsel"] = "/g/" + u.Kapak; }
+    var wa = a.WhatsAppBaglantisi($"Merhaba, {u.Ad} hakkında bilgi almak istiyorum. {kok}/urun/{u.Slug}");
+}
+<div class="kap bolum">
+    <nav class="iz" aria-label="Konum"><a href="/urunler">Ürünler</a> / <a href="/kategori/@u.KategoriSlug">@u.KategoriAd</a></nav>
+    <div class="detay">
+        <div class="galeri">
+            <div class="buyuk">@if (u.Kapak is { } g) { <img id="buyuk" src="/g/@g" alt="@u.Ad"> } else { <partial name="_Simge" model="u.Ikon" /> }</div>
+            @if (u.GorselListesi.Length > 1) { <div class="kucukler">@foreach (var x in u.GorselListesi) { <button type="button" data-buyuk="/g/@x" aria-label="Fotoğrafı büyüt"><img src="/g/@x" alt="" loading="lazy"></button> }</div> }
+        </div>
+        <div>
+            @if (u.Marka.Length > 0) { <p class="soluk">@u.Marka</p> }
+            <h1>@u.Ad</h1>
+            <p>@u.KisaAciklama</p>
+            <p class="fiyat iri">@if (u.Indirimli) { <s>@Bicim.Tl(u.EskiFiyat!.Value)</s> } <strong>@Bicim.Tl(u.Fiyat)</strong> <small>KDV dahil</small></p>
+            @if (u.Ornek) { <p class="uyari">Bu bir örnek üründür, satışta değildir.</p> }
+            else if (u.Stok <= 0) { <p class="uyari">Bu ürün şu an stokta yok.</p> }
+            else
+            {
+                <p class="stok">@((u.Stok <= a.AzStok ? $"Son {u.Stok} ürün" : "Stokta var") + (a.TeslimSuresi.Length > 0 ? $", {a.TeslimSuresi} içinde kargoda" : ""))</p>
+                <form method="post" action="/sepet?handler=Ekle" class="al">
+                    @Html.AntiForgeryToken()<input type="hidden" name="id" value="@u.Id">
+                    @if (u.MontajFiyat is { } m) { <label class="onay kutu"><input type="checkbox" name="montaj" value="true"><span>Montaj da istiyorum<small>Adet başına @(m == 0 ? "ücretsiz" : "+" + Bicim.Tl(m))</small></span></label> }
+                    <div class="satir"><label>Adet<input type="number" name="adet" value="1" min="1" max="@Math.Min(u.Stok, 99)"></label><button class="dugme">Sepete ekle</button></div>
+                </form>
+            }
+            @if (wa is not null) { <p><a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp’tan sorun</a></p> }
+        </div>
+    </div>
+    @if (u.OzellikListesi.Any()) { <section class="dar bolum"><h2>Teknik özellikler</h2><table class="ozellik">@foreach (var (x, d) in u.OzellikListesi) { <tr><th scope="row">@x</th><td>@d</td></tr> }@if (u.StokKodu.Length > 0) { <tr><th scope="row">Ürün kodu</th><td>@u.StokKodu</td></tr> }</table></section> }
+    @if (u.Aciklama.Length > 0) { <section class="dar yazi"><h2>Açıklama</h2>@Html.Raw(Bicim.Html(u.Aciklama))</section> }
+    @if (Model.Benzerler.Count > 0) { <section class="bolum"><h2>Benzer ürünler</h2><div class="izgara">@foreach (var x in Model.Benzerler) { <partial name="_UrunKarti" model="x" /> }</div></section> }
+</div>
+@if (!u.Ornek)
+{
+    <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?> {
+        ["@context"] = "https://schema.org", ["@type"] = "Product", ["name"] = u.Ad, ["description"] = u.KisaAciklama, ["sku"] = u.StokKodu,
+        ["image"] = u.GorselListesi.Select(x => kok + "/g/" + x), ["brand"] = u.Marka.Length > 0 ? new Dictionary<string, string> { ["@type"] = "Brand", ["name"] = u.Marka } : null,
+        ["offers"] = new Dictionary<string, object> { ["@type"] = "Offer", ["priceCurrency"] = "TRY", ["price"] = (u.Fiyat / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), ["availability"] = "https://schema.org/" + (u.Stok > 0 ? "InStock" : "OutOfStock"), ["url"] = kok + "/urun/" + u.Slug } }))</script>
+}

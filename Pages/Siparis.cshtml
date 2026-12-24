@@ -1,0 +1,42 @@
+@page "/siparis/{no}"
+@model SiparisModel
+@{
+    var s = Model.S; ViewData["Baslik"] = "Sipariş " + s.No; ViewData["Gizli"] = true;
+    var odenecek = s.Durum is Durumlar.Bekliyor or Durumlar.Dekont; var a = AyarDeposu.Oku();
+}
+<div class="kap bolum">
+    <h1>Sipariş @s.No</h1>
+    <p><span class="durum @Durumlar.Renk(s.Durum)">@Durumlar.Adlar[s.Durum]</span></p>
+    @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> }
+    <div class="ikili">
+        <div>
+            @if (odenecek)
+            {
+                <section class="havale">
+                    <h2>@(s.Durum == Durumlar.Dekont ? "Dekontunuzu aldık, ödemeyi kontrol ediyoruz" : "Ödemeyi havale ya da EFT ile yapın")</h2>
+                    @if (s.Durum == Durumlar.Bekliyor) { <p>Son ödeme: <b>@Saat.Yaz(s.SonOdeme)</b>. Bu saate kadar ödeme gelmezse sipariş iptal olur.</p> }
+                    <dl class="kopyala">
+                        <div><dt>Tutar</dt><dd>@Bicim.Tl(s.Toplam)</dd><button type="button" class="dugme sessiz" data-kopyala="@Bicim.Kutu(s.Toplam)">Kopyala</button></div>
+                        <div><dt>Açıklama</dt><dd>@s.No</dd><button type="button" class="dugme sessiz" data-kopyala="@s.No">Kopyala</button></div>
+                        @foreach (var b in Model.Bankalar) { <div class="iban"><dt>@b.BankaAdi, @b.Sahip</dt><dd>@Bicim.IbanYaz(b.Iban)</dd><button type="button" class="dugme sessiz" data-kopyala="@b.Iban">Kopyala</button></div> }
+                    </dl>
+                    <p>Havale açıklamasına yalnızca sipariş numaranızı yazın; ödemenizi bununla eşleştiriyoruz.</p>
+                    <form method="post" asp-page-handler="Dekont" asp-route-no="@s.No" asp-route-a="@s.Anahtar" enctype="multipart/form-data" class="form" data-tek>
+                        <label>@(s.Dekont is null ? "Dekontu yükleyin" : "Yeni dekont yükleyin") <small>isteğe bağlı; JPG, PNG ya da PDF, en fazla 5 MB</small><input type="file" name="dosya" accept="image/jpeg,image/png,image/webp,application/pdf" required></label>
+                        <button class="dugme">Dekontu gönder</button>
+                    </form>
+                </section>
+            }
+            @if (s.TakipNo.Length > 0) { <section><h2>Kargo</h2><p>@s.KargoFirma, takip numarası <b>@s.TakipNo</b> <button type="button" class="dugme sessiz" data-kopyala="@s.TakipNo">Kopyala</button></p></section> }
+            <section><h2>Geçmiş</h2><ol class="gecmis">@foreach (var o in s.Olaylar) { <li><b>@Durumlar.Adlar[o.Durum]</b> <time>@Saat.Yaz(o.Zaman)</time></li> }</ol></section>
+            <p class="soluk">Bu sayfanın adresini saklayın. Kaybederseniz <a href="/siparis-takip">sipariş takibinden</a> numaranız ve telefonunuzla açabilirsiniz.</p>
+            @if (a.WhatsAppBaglantisi($"Merhaba, {s.No} numaralı siparişim hakkında yazıyorum.") is { } wa) { <p><a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp’tan yazın</a></p> }
+        </div>
+        <aside class="ozet">
+            <ul class="kalemler">@foreach (var x in s.Satirlar) { <li><span>@x.Adet × @x.Ad@(x.MontajFiyat is not null ? " (montajlı)" : "")</span><span>@Bicim.Tl((x.Fiyat + (x.MontajFiyat ?? 0)) * x.Adet)</span></li> }</ul>
+            <partial name="_Ozet" model="new SepetOzeti([], s.AraToplam, s.MontajToplam, s.Kargo, s.Toplam)" />
+            <h2>Teslimat</h2><p>@s.AdSoyad<br>@s.Adres<br>@s.Ilce / @s.Il</p>
+            <details><summary>Onayladığınız metinler</summary><div class="sozlesme">@s.Sozlesme</div></details>
+        </aside>
+    </div>
+</div>

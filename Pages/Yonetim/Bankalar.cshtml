@@ -1,0 +1,11 @@
+@page
+@model BankalarModel
+@inject BankaDeposu Bankalar
+@{ ViewData["Baslik"] = "Banka hesapları"; }
+<p>Müşteriler ödemeyi buradaki açık hesaplara yapar. Her değişiklikte şifreniz sorulur ve işlem kaydına yazılır.</p>
+@foreach (var k in Bankalar.Liste(true).Append(new Banka()))
+{
+    <details class="kart"><summary>@(k.Id == 0 ? "Yeni hesap ekle" : $"{k.BankaAdi}, {Bicim.IbanYaz(k.Iban)}{(k.Aktif ? "" : ", kapalı")}")</summary>
+    <form method="post" class="form"><input type="hidden" name="Id" value="@k.Id"><div class="yan"><label>Banka<input name="BankaAdi" value="@k.BankaAdi" maxlength="60" required></label><label>Hesap sahibi<input name="Sahip" value="@k.Sahip" maxlength="150" required></label></div><label>IBAN<input name="Iban" value="@(k.Id > 0 ? Bicim.IbanYaz(k.Iban) : "")" maxlength="40" required></label><label class="onay"><input type="checkbox" name="Aktif" value="true" checked="@k.Aktif">Müşterilere gösterilsin</label><label>Yönetici şifreniz<input type="password" name="sifre" autocomplete="current-password" required></label>
+    <p class="dugmeler"><button class="dugme">Kaydet</button>@if (k.Id > 0) { <button class="dugme tehlike" asp-page-handler="Sil">Hesabı sil</button> }</p></form></details>
+}

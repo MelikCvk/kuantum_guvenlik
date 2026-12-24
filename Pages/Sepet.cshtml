@@ -1,0 +1,38 @@
+@page "/sepet"
+@model SepetModel
+@{ ViewData["Baslik"] = "Sepet"; ViewData["Gizli"] = true; var o = Model.Ozet; var a = AyarDeposu.Oku(); }
+<div class="kap bolum">
+    <h1>Sepetiniz</h1>
+    @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> }
+    @if (o.Satirlar.Count == 0) { <div class="bos"><p>Sepetiniz boş.</p><a class="dugme" href="/urunler">Ürünlere bakın</a></div> }
+    else
+    {
+        <div class="ikili">
+            <ul class="sepet">
+                @foreach (var s in o.Satirlar)
+                {
+                    <li>
+                        <a class="gorsel" href="/urun/@s.Urun.Slug" tabindex="-1" aria-hidden="true">@if (s.Urun.Kapak is { } g) { <img src="/g/@g" alt=""> } else { <partial name="_Simge" model="s.Urun.Ikon" /> }</a>
+                        <div>
+                            <h2><a href="/urun/@s.Urun.Slug">@s.Urun.Ad</a></h2>
+                            <form method="post" asp-page-handler="Guncelle" class="satir">
+                                <input type="hidden" name="id" value="@s.Urun.Id">
+                                <label>Adet<input type="number" name="adet" value="@s.Adet" min="1" max="99"></label>
+                                @if (s.Urun.MontajFiyat is { } mf) { <label class="onay"><input type="checkbox" name="montaj" value="true" checked="@s.Montaj">Montaj (@(mf == 0 ? "ücretsiz" : "+" + Bicim.Tl(mf)))</label> }
+                                <button class="dugme sessiz">Güncelle</button><button class="dugme sessiz" asp-page-handler="Sil">Çıkar</button>
+                            </form>
+                            @if (s.StokYetersiz) { <p class="uyari">@(s.Urun.Alinabilir ? $"Stokta {s.Urun.Stok} adet var. Adedi azaltın." : "Bu ürün şu an satın alınamıyor. Sepetten çıkarın.")</p> }
+                        </div>
+                        <strong>@Bicim.Tl(s.UrunTutari + s.MontajTutari)</strong>
+                    </li>
+                }
+            </ul>
+            <aside class="ozet"><partial name="_Ozet" model="o" />
+                @if (!Model.SiparisAlinabilir) { <p class="uyari">Şu an siteden sipariş alamıyoruz. @(a.Telefon.Length > 0 ? $"Bizi {a.Telefon} numarasından arayabilirsiniz." : "")</p> }
+                else if (o.Sorunlu) { <p class="uyari">Devam etmek için stok uyarılarını giderin.</p> }
+                else { <a class="dugme tam" href="/siparis-ver">Siparişe geç</a> }
+                @if (a.UcretsizKargo > o.AraToplam && o.Kargo > 0) { <p class="soluk">@Bicim.Tl(a.UcretsizKargo - o.AraToplam) daha eklerseniz kargo ücretsiz.</p> }
+            </aside>
+        </div>
+    }
+</div>

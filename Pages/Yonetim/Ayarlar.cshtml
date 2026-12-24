@@ -1,0 +1,25 @@
+@page
+@using System.ComponentModel.DataAnnotations
+@model AyarlarModel
+@{ ViewData["Baslik"] = "Ayarlar"; }
+<nav class="cipler" aria-label="Ayar bölümleri">@foreach (var b in SiteAyari.Bolumler) { <a href="?bolum=@Uri.EscapeDataString(b)" aria-current="@(b == Model.Bolum ? "page" : null)">@b</a> }</nav>
+<form method="post" asp-route-bolum="@Model.Bolum" enctype="multipart/form-data" class="form">
+    <div asp-validation-summary="All" class="hatalar" role="alert"></div>
+    @foreach (var (o, g, ipucu, tur) in AyarlarModel.Alanlar(Model.Bolum))
+    {
+        var d = o.GetValue(Model.A); var ad = o.Name;
+        if (o.PropertyType == typeof(bool)) { <label class="onay"><input type="checkbox" name="@ad" value="true" checked="@((bool)d!)"><span>@g.Name<small>@g.Description</small></span></label> continue; }
+        <label>@g.Name <small>@g.Description</small>
+        @if (ipucu is "gorsel" or "simge") { @if ((string)d! is { Length: > 0 } dosya) { <img class="onizleme" src="/g/@dosya" alt=""> } <input type="file" name="@ad" accept="@(ipucu == "simge" ? "image/png" : "image/png,image/jpeg,image/webp")"> }
+        else if (ipucu == "renk") { <input type="color" name="@ad" value="@d"> }
+        else if (ipucu == "para") { <input name="@ad" inputmode="decimal" value="@Bicim.Kutu((long)d!)"> }
+        else if (tur == DataType.MultilineText) { <textarea name="@ad" rows="@(Math.Clamp(((string)d!).Length / 60 + 2, 3, 12))">@d</textarea> }
+        else if (tur == DataType.Password) { <input type="password" name="@ad" autocomplete="new-password" placeholder="@((string)d! == "" ? "Kayıtlı şifre yok" : "Kayıtlı şifre var")"> }
+        else if (o.PropertyType == typeof(int)) { <input type="number" name="@ad" value="@d"> }
+        else { <input name="@ad" value="@d"> }
+        </label>
+        @if (ipucu is "gorsel" or "simge" && (string)d! != "") { <label class="onay"><input type="checkbox" name="kaldir" value="@ad">@g.Name kaldırılsın</label> }
+    }
+    <p class="dugmeler yapisik"><button class="dugme">Kaydet</button></p>
+</form>
+@if (Model.Bolum == SiteAyari.E) { <form method="post" asp-page-handler="Deneme" class="yazdirma"><button class="dugme cizgili">Bildirim adresine deneme e-postası gönder</button></form> }

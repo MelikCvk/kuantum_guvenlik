@@ -1,0 +1,39 @@
+@inject SiparisDeposu Siparisler
+@{
+    var a = AyarDeposu.Oku(); var girisli = User.Identity?.IsAuthenticated == true; var yol = Context.Request.Path.Value!.TrimEnd('/');
+    var o = girisli ? Siparisler.Ozetle(a.AzStok) : null;
+    string? Etkin(params string[] y) => y.Any(x => x == "/yonetim" ? yol == x : yol.StartsWith(x)) ? "page" : null;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+    <title>@ViewData["Baslik"] | Yönetim</title><meta name="theme-color" content="@a.AnaRenk">
+    <link rel="manifest" href="/uygulama.webmanifest?panel=1"><link rel="icon" href="/simge.png"><link rel="apple-touch-icon" href="/simge.png"><meta name="apple-mobile-web-app-title" content="Yönetim">
+    <link rel="stylesheet" href="/tema.css?v=@(a.AnaRenk[1..])@(a.VurguRenk[1..])"><link rel="stylesheet" href="~/css/site.css" asp-append-version="true"><link rel="stylesheet" href="~/css/panel.css" asp-append-version="true">
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+</head>
+<body class="panel">
+    @if (girisli)
+    {
+        <nav class="yan-menu" aria-label="Yönetim">
+            <a class="ad" href="/yonetim">@a.SiteAdi</a>
+            <a href="/yonetim" aria-current="@Etkin("/yonetim")">Özet</a>
+            <a href="/yonetim/siparisler" aria-current="@Etkin("/yonetim/siparis")">Siparişler @if (o!.OnayBekleyen > 0) { <b>@o!.OnayBekleyen</b> }</a>
+            <a href="/yonetim/talepler" aria-current="@Etkin("/yonetim/talepler")">Talepler @if (o!.YeniTalep > 0) { <b>@o!.YeniTalep</b> }</a>
+            <a href="/yonetim/urunler" aria-current="@Etkin("/yonetim/urun")">Ürünler</a>
+            <a href="/yonetim/kategoriler" aria-current="@Etkin("/yonetim/kategoriler")">Kategoriler</a>
+            <a href="/yonetim/bankalar" aria-current="@Etkin("/yonetim/bankalar")">Banka hesapları</a>
+            <a href="/yonetim/sayfalar" aria-current="@Etkin("/yonetim/sayfa")">Sayfalar</a>
+            <a href="/yonetim/ayarlar" aria-current="@Etkin("/yonetim/ayarlar")">Ayarlar</a>
+            <a href="/yonetim/hesap" aria-current="@Etkin("/yonetim/hesap")">Hesap</a>
+            <a href="/">Siteyi görün</a>
+        </nav>
+    }
+    <main class="govde">
+        <h1>@ViewData["Baslik"]</h1>
+        @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> } @if (TempData["Hata"] is string h) { <p class="uyari" role="alert">@h</p> }
+        @RenderBody()
+    </main>
+</body>
+</html>

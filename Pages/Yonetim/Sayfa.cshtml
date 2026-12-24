@@ -1,0 +1,10 @@
+@page "{slug?}"
+@model PanelSayfaModel
+@{ ViewData["Baslik"] = Model.S.Slug.Length > 0 ? Model.S.Baslik : "Yeni sayfa"; }
+<form method="post" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<div class="yan"><label>Başlık<input asp-for="S.Baslik" maxlength="120" required></label><label>Sıra<input asp-for="S.Sira" type="number"></label></div>
+<label>Metin <small>“## ” başlık, “- ” madde yapar</small><textarea asp-for="S.Icerik" rows="22"></textarea></label>
+<p class="soluk">Ayarlardan dolan yerler: {unvan} {site} {adres} {telefon} {eposta} {vergi} {mersis} {odeme-suresi} {teslim-suresi} {bolge}</p>
+@if (!Model.S.Zorunlu) { <label class="onay"><input asp-for="S.Gorunur">Sitede görünsün</label> } else { <p class="soluk">Bu sayfa sipariş için gereklidir, gizlenemez.</p> }
+<p class="dugmeler yapisik"><button class="dugme">Kaydet</button></p></form>
+@if (Model.S.Slug.Length > 0 && !Model.S.Zorunlu) { <form method="post" asp-page-handler="Sil" asp-route-slug="@Model.S.Slug" data-sor="Sayfa silinsin mi?"><button class="dugme tehlike">Sayfayı sil</button></form> }

@@ -1,0 +1,21 @@
+@page "/hizmet-talebi"
+@model HizmetModel
+@{ ViewData["Baslik"] = "Keşif, montaj ve servis"; var a = AyarDeposu.Oku(); }
+<div class="kap bolum dar">
+    @if (Model.TalepNo is { } n) { <h1>Talebinizi aldık</h1><p>Talep numaranız <b>@n</b>. Sizi arayıp uygun zamanı birlikte belirleyeceğiz.</p><a class="dugme ikincil" href="/">Ana sayfaya dönün</a> }
+    else
+    {
+        <h1>Keşif, montaj ve servis</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
+        <form method="post" enctype="multipart/form-data" class="form" data-tek>
+            <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
+            <fieldset><legend>Ne istiyorsunuz?</legend><div class="secimler">@foreach (var (k, v) in Talep.Turler) { <label class="onay kutu"><input type="radio" name="F.Tur" value="@k" checked="@(Model.F.Tur == k)">@v</label> }</div></fieldset>
+            <div class="yan"><label>Ad soyad<input asp-for="F.AdSoyad" autocomplete="name" required><span asp-validation-for="F.AdSoyad"></span></label><label>Telefon<input asp-for="F.Telefon" type="tel" autocomplete="tel" required><span asp-validation-for="F.Telefon"></span></label></div>
+            <div class="yan"><label>İl<input asp-for="F.Il" autocomplete="address-level1" required><span asp-validation-for="F.Il"></span></label><label>İlçe<input asp-for="F.Ilce" autocomplete="address-level2" required><span asp-validation-for="F.Ilce"></span></label></div>
+            <label>Adres <small>isteğe bağlı</small><input asp-for="F.Adres" autocomplete="street-address"></label>
+            <label>Size uygun gün <small>isteğe bağlı</small><input asp-for="F.TercihTarihi" type="date"></label>
+            <label>Açıklama<textarea asp-for="F.Mesaj" rows="4" required placeholder="Örnek: İki katlı dükkân, giriş ve depo görünsün"></textarea><span asp-validation-for="F.Mesaj"></span></label>
+            <label>Fotoğraf <small>isteğe bağlı</small><input type="file" name="foto" accept="image/jpeg,image/png,image/webp" data-kucult></label>
+            <button class="dugme">Talebi gönder</button><p class="soluk">Bilgileriniz <a href="/sayfa/kvkk">KVKK aydınlatma metnine</a> göre işlenir.</p>
+        </form>
+    }
+</div>

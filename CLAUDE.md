@@ -1,0 +1,11 @@
+# Kuantum Güvenlik: çalışma notları
+
+ASP.NET Core 10 Razor Pages + SQLite (Dapper). Ayrıntı: README.md. Yanıtlar kısa ve Türkçe.
+
+- `main`'e push = yayın (`yayin.yml`). Kullanıcı onayı olmadan main'e push yok. Sırlar yalnızca GitHub Secrets'ta.
+- Para kuruş (`long`), zaman UTC ms. Tutarlar yalnızca sunucuda hesaplanır (`Services/Sepet.cs`, `SiparisDeposu.cs`).
+- Yeni ayar: `Models/SiteAyari.cs` içine `[Display(GroupName, Name)]` ile özellik ekle; ayarlar sayfası kendiliğinden gösterir.
+- Şema: `Veritabani.Adimlar` sonuna yeni adım ekle, yayındaki adımı değiştirme.
+- Dekont ve talep fotoğrafı `App_Data/ozel`'de, yalnızca yöneticiye açık. Satır içi stil/betik yok (CSP).
+- Razor'da harfe bitişik `@if` kod olarak çalışmaz, metin olarak görünür; önüne boşluk koy.
+- Sahte üstü çizili fiyat, sahte yorum ya da referans ekleme.

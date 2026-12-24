@@ -1,0 +1,58 @@
+@page
+@{
+    var a = AyarDeposu.Oku();
+    ViewData["Kanonik"] = "/";
+    var bolumler = a.BolumSirasi.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct();
+    (string, string, UrunSuzgeci)? Serit(string b) => b switch
+    {
+        "one-cikanlar" => ("Öne çıkanlar", "/urunler", new(OneCikan: true, Adet: 8)),
+        "indirimler" => ("İndirimdekiler", "/urunler?indirimli=true", new(Indirimli: true, Adet: 8)),
+        "yeni-urunler" => ("Yeni gelenler", "/urunler?sirala=yeni", new(Sirala: "yeni", Adet: 8)),
+        _ => null,
+    };
+}
+<section class="kapak">
+    <div class="kap">
+        <div class="soz">
+            <h1>@Html.Raw(System.Text.RegularExpressions.Regex.Replace(System.Net.WebUtility.HtmlEncode(a.Baslik), @"\*(.+?)\*", "<em>$1</em>"))</h1>
+            <p>@a.AltBaslik</p>
+            <p class="dugmeler"><a class="dugme" href="/hizmet-talebi">Ücretsiz keşif isteyin</a>@if (a.WhatsAppBaglantisi("Merhaba, kamera sistemi hakkında bilgi almak istiyorum.") is { } wa) { <a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp’tan yazın</a> }</p>
+        </div>
+        @if (a.KapakGorsel.Length > 0) { <img class="foto" src="/g/@a.KapakGorsel" alt=""> }
+        else
+        {
+            <svg class="plan" viewBox="0 0 560 420" role="img" aria-label="Dört kameranın gördüğü alanları gösteren iş yeri planı">
+                <g class="gorus"><path class="k1" d="M40 40 250 84A215 215 0 0 1 84 250z"/><path class="k2" d="M520 40 476 215A180 180 0 0 1 345 84z"/><path class="k3" d="M40 380 84 200A185 185 0 0 1 220 336z"/><path class="k4" d="M520 380 310 336A215 215 0 0 1 476 170z"/></g>
+                <path class="duvar" d="M40 40h480v340H330M270 380H40V40M300 40v90M300 180v60h80M430 240h90M40 270h60M150 270h60v110"/>
+                <path class="esya" d="M330 70h60v28h-60zM410 70h60v28h-60zM70 300h30v50H70zM400 290h80v40h-80zM80 120h20v90H80zM130 120h20v90h-20zM180 120h20v90h-20z"/>
+                <g class="kam"><circle cx="40" cy="40" r="11"/><circle cx="520" cy="40" r="11"/><circle cx="40" cy="380" r="11"/><circle cx="520" cy="380" r="11"/></g>
+                <g class="etiket"><text x="58" y="30">KAM 1</text><text x="502" y="30" text-anchor="end">KAM 2</text><text x="58" y="402">KAM 3</text><text x="502" y="402" text-anchor="end">KAM 4</text><text x="300" y="402" text-anchor="middle">Giriş</text></g>
+            </svg>
+        }
+    </div>
+</section>
+@foreach (var b in bolumler)
+{
+    if (Serit(b) is var (baslik, hepsi, suzgec))
+    {
+        var u = Katalog.Listele(suzgec).Urunler;
+        if (u.Count == 0) { continue; }
+        <section class="kap bolum"><div class="bolumbas"><h2>@baslik</h2><a href="@hepsi">Hepsini görün</a></div><div class="izgara">@foreach (var x in u) { <partial name="_UrunKarti" model="x" /> }</div></section>
+    }
+    else if (b == "kategoriler")
+    {
+        <section class="kap bolum"><h2>Ne arıyorsunuz?</h2><ul class="kategoriler">@foreach (var k in Katalog.Kategoriler()) { <li><a href="/kategori/@k.Slug"><partial name="_Simge" model="k.Ikon" /><span><b>@k.Ad</b>@k.Aciklama</span></a></li> }</ul></section>
+    }
+    else if (b == "hizmetler" && a.Hizmetler.Trim().Length > 0)
+    {
+        <section class="hizmetler bolum"><div class="kap"><div><h2>Keşiften servise, tek yerden</h2>@if (a.HizmetBolgesi.Length > 0) { <p>Hizmet bölgemiz: @a.HizmetBolgesi</p> }<a class="dugme" href="/hizmet-talebi">Hizmet isteyin</a></div><dl>@foreach (var (h, m) in SiteAyari.Satirlar(a.Hizmetler)) { <div><dt>@h</dt><dd>@m</dd></div> }</dl></div></section>
+    }
+    else if (b == "referanslar" && a.Referanslar.Trim().Length > 0)
+    {
+        <section class="kap bolum"><h2>Yaptığımız işler</h2><ul class="referanslar">@foreach (var (h, m) in SiteAyari.Satirlar(a.Referanslar)) { <li><b>@h</b>@m</li> }</ul></section>
+    }
+    else if (b == "sorular" && a.Sorular.Trim().Length > 0)
+    {
+        <section class="kap bolum dar"><h2>Sık sorulanlar</h2>@foreach (var (h, m) in SiteAyari.Satirlar(a.Sorular)) { <details><summary>@h</summary><p>@m</p></details> }</section>
+    }
+}

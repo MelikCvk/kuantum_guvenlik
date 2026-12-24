@@ -1,0 +1,14 @@
+@page
+@model TaleplerModel
+@inject TalepDeposu Talepler
+@{ ViewData["Baslik"] = "Hizmet talepleri"; var durum = Request.Query["durum"].ToString() is { Length: > 0 } d ? d : "acik"; var l = Talepler.Liste(durum); }
+<nav class="cipler" aria-label="Durum"><a href="/yonetim/talepler" aria-current="@(durum == "acik" ? "page" : null)">Açık olanlar</a>@foreach (var (k, v) in Talep.TalepDurumlari) { <a href="?durum=@k" aria-current="@(durum == k ? "page" : null)">@v</a> }</nav>
+@if (l.Count == 0) { <div class="bos"><p>Burada talep yok.</p></div> }
+@foreach (var t in l)
+{
+    <details class="kart"><summary><b>@t.AdSoyad</b>, @Talep.Turler.GetValueOrDefault(t.Tur), @t.Ilce <span class="durum @Durumlar.Renk(t.Durum)">@Talep.TalepDurumlari.GetValueOrDefault(t.Durum)</span>@(DateTime.TryParse(t.Randevu, out var r) ? " " + r.ToString("d MMMM ddd HH:mm", Bicim.Tr) : "")</summary>
+        <p>@t.Mesaj</p><p><a href="tel:@t.Telefon">@t.Telefon</a>@if (new SiteAyari { WhatsApp = t.Telefon }.WhatsAppBaglantisi($"Merhaba {t.AdSoyad}, {t.No} numaralı talebiniz için yazıyoruz.") is { } wa) { <text>, </text><a href="@wa" rel="noopener">WhatsApp</a> }<br>@t.Adres @t.Ilce / @t.Il</p>
+        <p class="soluk">@t.No, @Saat.Yaz(t.Olusturma)@(DateOnly.TryParse(t.TercihTarihi, out var g) ? ", istediği gün: " + g.ToString("d MMMM dddd", Bicim.Tr) : "")</p>
+        @if (t.Foto is { } f) { <a href="/yonetim/dosya/@f" target="_blank"><img class="dekont" src="/yonetim/dosya/@f" alt="Müşterinin eklediği fotoğraf" loading="lazy"></a> }
+        <form method="post" class="form"><input type="hidden" name="id" value="@t.Id"><input type="hidden" name="liste" value="@durum"><div class="yan"><label>Durum<select name="durum">@foreach (var (k, v) in Talep.TalepDurumlari) { <option value="@k" selected="@(k == t.Durum)">@v</option> }</select></label><label>Randevu<input type="datetime-local" name="randevu" value="@t.Randevu"></label></div><label>İç not<textarea name="icNot" rows="2" maxlength="2000">@t.IcNot</textarea></label><button class="dugme ikincil">Kaydet</button></form></details>
+}

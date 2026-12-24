@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+*.user
+yayin/
+# Çalışma verisi: veritabanı, demo bağlantıları
+App_Data/

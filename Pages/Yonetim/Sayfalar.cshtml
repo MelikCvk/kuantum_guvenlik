@@ -1,0 +1,4 @@
+@page
+@{ ViewData["Baslik"] = "Sayfalar"; }
+<p class="dugmeler"><a class="dugme" href="/yonetim/sayfa">Yeni sayfa</a></p>
+<ul class="liste">@foreach (var s in SayfaDeposu.Hepsi()) { <li><a href="/yonetim/sayfa/@s.Slug"><span><b>@s.Baslik</b><small>/sayfa/@s.Slug</small></span><span class="sag"><small>@(s.Gorunur ? "Yayında" : "Gizli")</small></span></a></li> }</ul>

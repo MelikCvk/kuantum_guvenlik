@@ -1,0 +1,21 @@
+@page "{id:long}"
+@model PanelSiparisModel
+@{ var s = Model.S; ViewData["Baslik"] = "Sipariş " + s.No; var sonraki = Durumlar.Sonrakiler(s.Durum);
+   var wa = new SiteAyari { WhatsApp = s.Telefon }.WhatsAppBaglantisi($"Merhaba {s.AdSoyad}, {s.No} numaralı siparişiniz hakkında yazıyoruz.");
+   string Eylem(string d) => d switch { Durumlar.Onaylandi => "Ödemeyi onayla", Durumlar.Bekliyor => "Dekontu geçersiz say", Durumlar.Hazirlaniyor => "Hazırlanıyor yap", Durumlar.Kargoda => "Kargoya verildi", Durumlar.Montaj => "Montaj planlandı", Durumlar.Tamamlandi => "Tamamla", Durumlar.Iptal => "Siparişi iptal et", _ => "İade edildi" };
+   string? Soru(string d) => d switch { Durumlar.Onaylandi => $"{Bicim.Tl(s.Toplam)} hesabınıza geçti mi? Onaylarsanız müşteriye haber gider.", Durumlar.Iptal => "Sipariş iptal edilsin mi? Stok geri döner, bu işlem geri alınamaz.", Durumlar.Iade => "Sipariş iade edildi olarak işaretlensin mi? Bu işlem geri alınamaz.", _ => null }; }
+<p><span class="durum @Durumlar.Renk(s.Durum)">@Durumlar.Adlar[s.Durum]</span> <span class="soluk">@Saat.Yaz(s.Olusturma)</span></p>
+<div class="ikili">
+    <div>
+        @if (s.Dekont is { } d) { <section><h2>Dekont</h2>@if (!d.EndsWith(".pdf")) { <a href="/yonetim/dosya/@d" target="_blank"><img class="dekont" src="/yonetim/dosya/@d" alt="Müşterinin yüklediği dekont"></a> } else { <p><a class="dugme cizgili" href="/yonetim/dosya/@d" target="_blank">PDF dekontu açın</a></p> }<p class="soluk">Dekont ödeme kanıtı değildir. Onaylamadan önce tutarı banka hesabınızda görün.</p></section> }
+        @if (sonraki.Length > 0) { <div class="dugmeler yazdirma">@foreach (var y in sonraki) { <form method="post" asp-page-handler="Durum" asp-route-id="@s.Id" data-sor="@Soru(y)"><input type="hidden" name="yeni" value="@y"><button class="dugme @(y is Durumlar.Iptal or Durumlar.Iade ? "tehlike" : y == sonraki[0] ? "" : "cizgili")">@Eylem(y)</button></form> }</div> }
+        <section><h2>Ürünler</h2><ul class="kalemler">@foreach (var x in s.Satirlar) { <li><span>@x.Adet × @x.Ad @(x.StokKodu.Length > 0 ? $"({x.StokKodu})" : "")<small>KDV %@x.KdvOrani@(x.MontajFiyat is { } m ? $", montaj {Bicim.Tl(m)}" : "")</small></span><span>@Bicim.Tl((x.Fiyat + (x.MontajFiyat ?? 0)) * x.Adet)</span></li> }</ul><partial name="_Ozet" model="new SepetOzeti([], s.AraToplam, s.MontajToplam, s.Kargo, s.Toplam)" /></section>
+        <form method="post" asp-page-handler="Not" asp-route-id="@s.Id" class="form yazdirma"><h2>Kargo ve not</h2><div class="yan"><label>Kargo firması<input name="kargoFirma" value="@s.KargoFirma" maxlength="60"></label><label>Takip numarası<input name="takipNo" value="@s.TakipNo" maxlength="60"></label></div><label>İç not <small>müşteri görmez</small><textarea name="icNot" rows="3" maxlength="2000">@s.IcNot</textarea></label><button class="dugme ikincil">Kaydet</button></form>
+    </div>
+    <aside class="ozet">
+        <h2>Müşteri</h2><p>@s.AdSoyad<br><a href="tel:@s.Telefon">@s.Telefon</a><br><a href="mailto:@s.Eposta">@s.Eposta</a></p><p>@s.Adres<br>@s.Ilce / @s.Il</p>
+        @if (s.Kurumsal) { <h2>Fatura</h2><p>@s.Unvan<br>@s.VergiDairesi, @s.VergiNo</p> } @if (s.MusteriNotu.Length > 0) { <h2>Müşteri notu</h2><p>@s.MusteriNotu</p> }
+        <p class="dugmeler yazdirma">@if (wa is not null) { <a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp</a> }<button type="button" class="dugme cizgili" data-yazdir>Yazdır</button></p>
+        <div class="yazdirma"><h2>Geçmiş</h2><ol class="gecmis">@foreach (var o in s.Olaylar) { <li><b>@Durumlar.Adlar[o.Durum]</b> <time>@o.Kim, @Saat.Yaz(o.Zaman)</time></li> }</ol></div>
+    </aside>
+</div>

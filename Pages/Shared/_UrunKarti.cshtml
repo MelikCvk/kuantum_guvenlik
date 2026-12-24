@@ -1,0 +1,15 @@
+@model Urun
+<article class="urun">
+    <a class="gorsel" href="/urun/@Model.Slug" tabindex="-1" aria-hidden="true">
+        @if (Model.Kapak is { } g) { <img src="/g/@g" alt="" loading="lazy"> } else { <partial name="_Simge" model="Model.Ikon" /> }
+        @if (Model.Ornek) { <span class="rozet">Örnek</span> } else if (Model.Indirimli) { <span class="rozet indirim">İndirim</span> }
+    </a>
+    <h3><a href="/urun/@Model.Slug">@Model.Ad</a></h3>
+    <p class="kisa">@(Model.Marka.Length > 0 ? Model.Marka : Model.KisaAciklama)</p>
+    <p class="fiyat">@if (Model.Indirimli) { <s>@Bicim.Tl(Model.EskiFiyat!.Value)</s> } <strong>@Bicim.Tl(Model.Fiyat)</strong></p>
+    @if (Model.Alinabilir)
+    {
+        <form method="post" action="/sepet?handler=Ekle"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="adet" value="1">@Html.AntiForgeryToken()<button class="dugme ikincil">Sepete ekle</button></form>
+    }
+    else { <a class="dugme sessiz" href="/urun/@Model.Slug">@(Model.Stok > 0 ? "İncele" : "Stokta yok")</a> }
+</article>

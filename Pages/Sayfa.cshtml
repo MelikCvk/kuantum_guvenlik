@@ -1,0 +1,4 @@
+@page "/sayfa/{slug}"
+@model BilgiSayfasiModel
+@{ ViewData["Baslik"] = Model.S.Baslik; ViewData["Kanonik"] = "/sayfa/" + Model.S.Slug; }
+<div class="kap bolum dar yazi"><h1>@Model.S.Baslik</h1>@Html.Raw(Bicim.Html(Baslangic.Doldur(Model.S.Icerik, AyarDeposu.Oku())))</div>
