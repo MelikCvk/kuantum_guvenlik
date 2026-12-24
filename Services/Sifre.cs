@@ -77,6 +77,7 @@ public sealed class DenemeSiniri(TimeProvider zaman)
 }
 
 public sealed class GirisSiniri(TimeProvider zaman) { public DenemeSiniri Sinir { get; } = new(zaman); }
+public sealed class UyeSiniri(TimeProvider zaman) { public DenemeSiniri Sinir { get; } = new(zaman); }
 public sealed class TakipSiniri(TimeProvider zaman) { public DenemeSiniri Sinir { get; } = new(zaman); }
 
 /// <summary>Herkese açık formlar: bir IP'den saatte en çok bu kadar gönderim.</summary>

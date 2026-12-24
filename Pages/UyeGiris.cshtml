@@ -1,0 +1,7 @@
+@page "/uyelik/giris"
+@model UyeGirisModel
+@{ ViewData["Baslik"] = "Giriş yap"; ViewData["Gizli"] = true; }
+<div class="kap bolum giris-kutu"><form method="post" class="form kart-form" asp-route-donus="@Model.Donus"><h1>Giriş yapın</h1><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<label>E-posta<input name="Eposta" type="email" autocomplete="email" value="@Model.Eposta" required></label><label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme iri tam">Giriş yap</button>
+<p class="soluk"><a href="/uyelik/sifre">Şifremi unuttum</a></p></form>
+<div class="yanit"><p>Hesabınız yok mu?</p><a class="dugme cizgili tam" href="/uyelik/kayit?donus=@Uri.EscapeDataString(Model.Donus ?? "")">Üye olun</a><p class="soluk">Üye olmadan da sipariş verebilirsiniz. Verdiğiniz siparişi <a href="/siparis-takip">buradan takip edin</a>.</p></div></div>

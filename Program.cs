@@ -39,6 +39,15 @@ s.AddSingleton<DosyaDeposu>();
 s.AddSingleton<SayfaDeposu>();
 s.AddSingleton<BankaDeposu>();
 s.AddSingleton<TalepDeposu>();
+s.AddSingleton<MusteriDeposu>();
+s.AddSingleton<KuponDeposu>();
+s.AddSingleton<YaziDeposu>();
+s.AddSingleton<KampanyaDeposu>();
+s.AddSingleton<TeklifDeposu>();
+s.AddSingleton<TakvimDeposu>();
+s.AddSingleton<UyeSiniri>();
+s.AddSingleton<Bildirici>();
+s.AddHostedService(p => p.GetRequiredService<Bildirici>());
 s.AddSingleton<GirisSiniri>();
 s.AddSingleton<TakipSiniri>();
 s.AddSingleton<FormSiniri>();
@@ -70,6 +79,7 @@ var app = builder.Build();
 
 app.Services.GetRequiredService<Veritabani>().Hazirla();
 Baslangic.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), TimeProvider.System);
+UrunPaketi.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), app.Services.GetRequiredService<VeriYollari>(), app.Services.GetRequiredService<AyarDeposu>().Oku());
 app.Services.GetRequiredService<HesapDeposu>().KurulumKoduHazirla();
 
 if (!app.Environment.IsDevelopment())
@@ -89,7 +99,7 @@ app.Use(async (c, next) =>
     // Sipariş adresindeki anahtar başka sitelere sızmasın
     h["Referrer-Policy"] = "same-origin";
     h.ContentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
-    if (yol.StartsWithSegments("/yonetim") || yol.StartsWithSegments("/siparis") || yol.StartsWithSegments("/siparis-ver") || yol.StartsWithSegments("/sepet"))
+    if (yol.StartsWithSegments("/yonetim") || yol.StartsWithSegments("/siparis") || yol.StartsWithSegments("/siparis-ver") || yol.StartsWithSegments("/sepet") || yol.StartsWithSegments("/uyelik") || yol.StartsWithSegments("/teklif"))
     {
         h.CacheControl = "no-store";
         h["X-Robots-Tag"] = "noindex, nofollow";
@@ -111,6 +121,12 @@ app.Use(async (c, next) =>
     if (yol.StartsWithSegments("/yonetim"))
     {
         if (!yol.StartsWithSegments("/yonetim/kurulum") && !c.RequestServices.GetRequiredService<HesapDeposu>().KurulduMu) { c.Response.Redirect("/yonetim/kurulum"); return; }
+        var rol = c.User.Rol();
+        if (c.User.Identity?.IsAuthenticated == true && !yol.StartsWithSegments("/yonetim/giris") && !yol.StartsWithSegments("/yonetim/kurulum") && !Roller.Izinli(rol, yol))
+        {
+            if (yol.Value!.TrimEnd('/').Equals("/yonetim", StringComparison.OrdinalIgnoreCase)) c.Response.Redirect(Roller.AnaSayfa(rol)); else c.Response.StatusCode = 403;
+            return;
+        }
     }
     else if (c.User.Identity?.IsAuthenticated != true && c.GetEndpoint()?.Metadata.GetMetadata<BakimdaAcik>() is null && c.RequestServices.GetRequiredService<AyarDeposu>().Oku().BakimModu)
     {
@@ -119,7 +135,7 @@ app.Use(async (c, next) =>
         c.Response.ContentType = "text/html; charset=utf-8";
         var a = c.RequestServices.GetRequiredService<AyarDeposu>().Oku();
         var ad = System.Net.WebUtility.HtmlEncode(a.SiteAdi);
-        await c.Response.WriteAsync($"<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>{ad}</title><link rel=\"stylesheet\" href=\"/tema.css\"><link rel=\"stylesheet\" href=\"/css/site.css\"></head><body class=\"kapali\"><main><h1>{ad}</h1><p>Sitemiz hazırlanıyor, çok yakında açılıyoruz.</p><p>{System.Net.WebUtility.HtmlEncode(a.Telefon)}</p></main></body></html>");
+        await c.Response.WriteAsync($"<!DOCTYPE html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>{ad}</title><link rel=\"stylesheet\" href=\"/tema.css\"><link rel=\"stylesheet\" href=\"/css/site.css\"></head><body class=\"kapali\"><main><img src=\"/gorsel/kamera-06.webp\" alt=\"\"><h1>{ad}</h1><p>Sitemiz hazırlanıyor, çok yakında açılıyoruz.</p><p>{System.Net.WebUtility.HtmlEncode(a.Telefon)}</p></main></body></html>");
         return;
     }
     await next();
@@ -136,8 +152,20 @@ app.MapGet("/g/{ad}", (string ad, DosyaDeposu d, HttpContext h) =>
     return Results.File(yol, tur);
 }).WithMetadata(new BakimdaAcik());
 
-// Dekont ve talep fotoğrafı: yalnızca girişli yönetici
-app.MapGet("/yonetim/dosya/{ad}", (string ad, DosyaDeposu d) => d.Bul(ad, true) is var (yol, tur) ? Results.File(yol, tur) : Results.NotFound()).RequireAuthorization();
+// Dekont ve talep fotoğrafı: yönetici ve satış; teknisyen yalnızca kendi işinin fotoğrafını görür
+app.MapGet("/yonetim/dosya/{ad}", (string ad, DosyaDeposu d, TakvimDeposu takvim, HttpContext h) =>
+    (h.User.Rol() != Roller.Teknisyen || takvim.FotoTeknisyenin(ad, HesapDeposu.KimlikId(h.User))) && d.Bul(ad, true) is var (yol, tur) ? Results.File(yol, tur) : Results.NotFound()).RequireAuthorization();
+
+// Müşteri numara ve gizli anahtarla, panelde yetkili kişi numarayla açar
+app.MapGet("/teklif/{no}/pdf", (string no, string? a, TeklifDeposu teklifler, AyarDeposu ayar, BankaDeposu bankalar, DosyaDeposu dosyalar, IWebHostEnvironment ortam, HttpContext h) =>
+{
+    var t = Roller.Izinli(h.User.Rol(), "/yonetim/teklif") ? teklifler.NoIle(no) : teklifler.Ac(no, a);
+    if (t is null) return Results.NotFound();
+    var s = ayar.Oku();
+    // PDF kütüphanesi WebP okumaz
+    var logo = dosyalar.Bul(s.Logo, false) is var (yol, tur) ? tur == "image/webp" ? null : yol : ortam.WebRootFileProvider.GetFileInfo("uygulama/logo.png").PhysicalPath;
+    return Results.File(TeklifPdf.Olustur(t, s, bankalar.Liste(), logo), "application/pdf", $"teklif-{t.No}.pdf");
+});
 
 app.MapGet("/tema.css", (AyarDeposu ayar, HttpContext h) =>
 {
@@ -168,10 +196,11 @@ app.MapGet("/sitemap.xml", (HttpContext h, AyarDeposu a, Veritabani db, Katalog 
 {
     var kok = Adres.Kok(h, a.Oku());
     using var b = db.Ac();
-    var l = new List<string> { "/", "/urunler", "/hizmet-talebi", "/iletisim" };
+    var l = new List<string> { "/", "/urunler", "/hizmet-talebi", "/rehber", "/iletisim" };
     l.AddRange(kat.Kategoriler().Where(k => k.UrunSayisi > 0).Select(k => "/kategori/" + k.Slug));
     l.AddRange(b.Query<string>("SELECT u.Slug FROM Urun u JOIN Kategori k ON k.Id = u.KategoriId WHERE u.Aktif = 1 AND k.Aktif = 1 AND u.Ornek = 0").Select(x => "/urun/" + x));
     l.AddRange(b.Query<string>("SELECT Slug FROM Sayfa WHERE Gorunur = 1").Select(x => "/sayfa/" + x));
+    l.AddRange(b.Query<string>("SELECT Slug FROM Yazi WHERE Yayinda = 1").Select(x => "/rehber/" + x));
     return Results.Text("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
         + string.Concat(l.Select(x => $"<url><loc>{System.Security.SecurityElement.Escape(kok + x)}</loc></url>\n")) + "</urlset>", "application/xml; charset=utf-8");
 });

@@ -4,7 +4,7 @@
 <div class="kap bolum">
     <h1>Sepetiniz</h1>
     @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> }
-    @if (o.Satirlar.Count == 0) { <div class="bos"><p>Sepetiniz boş.</p><a class="dugme" href="/urunler">Ürünlere bakın</a></div> }
+    @if (o.Satirlar.Count == 0) { <div class="bos"><img src="~/gorsel/dome.webp" alt="" width="560" height="420"><p>Sepetiniz boş.</p><a class="dugme" href="/urunler">Ürünlere bakın</a></div> }
     else
     {
         <div class="ikili">
@@ -14,20 +14,22 @@
                     <li>
                         <a class="gorsel" href="/urun/@s.Urun.Slug" tabindex="-1" aria-hidden="true">@if (s.Urun.Kapak is { } g) { <img src="/g/@g" alt=""> } else { <partial name="_Simge" model="s.Urun.Ikon" /> }</a>
                         <div>
-                            <h2><a href="/urun/@s.Urun.Slug">@s.Urun.Ad</a></h2>
+                            <h2><a href="/urun/@s.Urun.Slug">@s.Ad</a></h2>
                             <form method="post" asp-page-handler="Guncelle" class="satir">
-                                <input type="hidden" name="id" value="@s.Urun.Id">
+                                <input type="hidden" name="id" value="@s.Urun.Id"><input type="hidden" name="secenek" value="@(s.Secenek?.Id ?? 0)">
                                 <label>Adet<input type="number" name="adet" value="@s.Adet" min="1" max="99"></label>
                                 @if (s.Urun.MontajFiyat is { } mf) { <label class="onay"><input type="checkbox" name="montaj" value="true" checked="@s.Montaj">Montaj (@(mf == 0 ? "ücretsiz" : "+" + Bicim.Tl(mf)))</label> }
                                 <button class="dugme sessiz">Güncelle</button><button class="dugme sessiz" asp-page-handler="Sil">Çıkar</button>
                             </form>
-                            @if (s.StokYetersiz) { <p class="uyari">@(s.Urun.Alinabilir ? $"Stokta {s.Urun.Stok} adet var. Adedi azaltın." : "Bu ürün şu an satın alınamıyor. Sepetten çıkarın.")</p> }
+                            @if (s.StokYetersiz) { <p class="uyari">@(s.Urun.Alinabilir ? $"Stokta {s.Stok} adet var. Adedi azaltın." : "Bu ürün şu an satın alınamıyor. Sepetten çıkarın.")</p> }
                         </div>
                         <strong>@Bicim.Tl(s.UrunTutari + s.MontajTutari)</strong>
                     </li>
                 }
             </ul>
-            <aside class="ozet"><partial name="_Ozet" model="o" />
+            <aside class="ozet"><h2>Özet</h2><partial name="_Ozet" model="o" />
+                @if (Model.Kupon.Length > 0 && Model.KuponHatasi is null) { <form method="post" asp-page-handler="Kupon" class="kuponlu"><span>@Ikon.Al("kupon")<b>@Model.Kupon</b> uygulandı</span><button class="dugme sessiz">Kaldır</button></form> }
+                else { <details open="@(Model.KuponHatasi is not null)"><summary>Kupon kodum var</summary><form method="post" asp-page-handler="Kupon" class="satir kupon"><label>Kupon kodu<input name="kod" value="@Model.Kupon" maxlength="30" autocapitalize="characters" autocomplete="off"></label><button class="dugme ikincil">Uygula</button></form>@if (Model.KuponHatasi is { } kh) { <p class="uyari" role="alert">@kh</p> }</details> }
                 @if (!Model.SiparisAlinabilir) { <p class="uyari">Şu an siteden sipariş alamıyoruz. @(a.Telefon.Length > 0 ? $"Bizi {a.Telefon} numarasından arayabilirsiniz." : "")</p> }
                 else if (o.Sorunlu) { <p class="uyari">Devam etmek için stok uyarılarını giderin.</p> }
                 else { <a class="dugme tam" href="/siparis-ver">Siparişe geç</a> }

@@ -9,6 +9,7 @@
     var yol = Context.Request.Path.Value ?? "/";
     string? Etkin(string y) => (y == "/" ? yol == "/" : yol.StartsWith(y)) ? "page" : null;
     var panelde = User.Identity?.IsAuthenticated == true;
+    var uye = await Context.Musteri();
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -19,7 +20,7 @@
     @if (aciklama.Length > 0) { <meta name="description" content="@aciklama"> }
     <meta name="theme-color" content="@a.AnaRenk">
     <meta property="og:title" content="@tam"><meta property="og:type" content="website"><meta property="og:site_name" content="@a.SiteAdi">
-    @if (ViewData["Gorsel"] is string og) { <meta property="og:image" content="@(kok)@og"> }
+    <meta property="og:image" content="@(kok)@(ViewData["Gorsel"] as string ?? "/gorsel/paylasim.jpg")">
     @if (ViewData["Kanonik"] is string kan) { <link rel="canonical" href="@(kok)@kan"> }
     @if (ViewData["Gizli"] is true) { <meta name="robots" content="noindex"> }
     @if (a.GoogleKodu.Length > 0) { <meta name="google-site-verification" content="@a.GoogleKodu"> }
@@ -39,36 +40,39 @@
     <header class="ust">
         <div class="kap">
             <a class="logo" href="/">@if (a.Logo.Length > 0) { <img src="/g/@a.Logo" alt="@a.SiteAdi"> } else { <img src="~/uygulama/logo.png" asp-append-version="true" alt="@a.SiteAdi" width="706" height="220"> }</a>
-            <form class="ara" action="/urunler" role="search"><input type="search" name="ara" value="@Context.Request.Query["ara"]" placeholder="Ürün ara" aria-label="Ürün ara"><button aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>
-            <nav class="menu" aria-label="Ana menü">
-                <a href="/urunler" aria-current="@Etkin("/urunler")">Ürünler</a>
-                <a href="/hizmet-talebi" aria-current="@Etkin("/hizmet-talebi")">Keşif ve montaj</a>
-                <a href="/siparis-takip" aria-current="@Etkin("/siparis-takip")">Sipariş takibi</a>
-                <a href="/iletisim" aria-current="@Etkin("/iletisim")">İletişim</a>
-                <a class="sepetim" href="/sepet" aria-current="@Etkin("/sepet")">Sepet @if (adet > 0) { <b>@adet</b> }</a>
+            <form class="ara" action="/urunler" role="search"><input type="search" name="ara" value="@Context.Request.Query["ara"]" placeholder="Ürün ara" aria-label="Ürün ara"><button aria-label="Ara">@Ikon.Al("ara")</button></form>
+            <nav class="araclar" aria-label="Hesap ve sepet">
+                @if (a.Telefon.Length > 0) { <a class="genis" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")<span>@a.Telefon</span></a> }
+                <a class="orta" href="/uyelik" aria-current="@Etkin("/uyelik")">@Ikon.Al("hesap")<span>@(uye is null ? "Giriş yap" : "Hesabım")</span></a>
+                <a class="orta" href="/sepet" aria-current="@Etkin("/sepet")">@Ikon.Al("sepet")<span>Sepet</span> @if (adet > 0) { <b>@adet</b> }</a>
             </nav>
         </div>
+        <nav class="menu" aria-label="Ana menü"><div class="kap">
+            <a href="/urunler" aria-current="@(yol == "/urunler" ? "page" : null)">Bütün ürünler</a>
+            @foreach (var k in Katalog.Kategoriler().Take(6)) { <a href="/kategori/@k.Slug" aria-current="@(yol == "/kategori/" + k.Slug ? "page" : null)">@k.Ad</a> }
+            <a href="/rehber" class="sonra" aria-current="@Etkin("/rehber")">Rehber</a><a href="/iletisim" aria-current="@Etkin("/iletisim")">İletişim</a>
+            <a href="/hizmet-talebi" class="one" aria-current="@Etkin("/hizmet-talebi")">Ücretsiz keşif</a>
+        </div></nav>
     </header>
     <main id="icerik">@RenderBody()</main>
     <div class="yukle" id="yukle" hidden><p id="yukle-metin">Siteyi ana ekranınıza ekleyin, uygulama gibi açılsın.</p><button class="dugme" id="yukle-ekle" type="button">Ekle</button><button class="dugme sessiz" id="yukle-kapat" type="button">Kapat</button></div>
     <footer class="alt">
         <div class="kap">
             <div><p class="altad">@a.SiteAdi</p>
-                @if (a.Unvan.Length > 0) { <p>@a.Unvan</p> } @if (a.Adres.Length > 0) { <p>@a.Adres</p> } @if (a.Mersis.Length > 0) { <p>MERSİS @a.Mersis</p> }</div>
-            <div>
-                @if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")">@a.Telefon</a> } @if (wa is not null) { <a href="@wa" rel="noopener">WhatsApp</a> }
-                @if (a.Eposta.Length > 0) { <a href="mailto:@a.Eposta">@a.Eposta</a> } @if (a.Instagram.StartsWith("https://")) { <a href="@a.Instagram" rel="noopener">Instagram</a> } @if (a.Facebook.StartsWith("https://")) { <a href="@a.Facebook" rel="noopener">Facebook</a> }
-                <a href="/siparis-takip">Sipariş takibi</a><a href="/iletisim">İletişim</a>
-            </div>
-            <div>@foreach (var p in SayfaDeposu.Menu()) { <a href="/sayfa/@p.Slug">@p.Baslik</a> }</div>
+                @if (a.Unvan.Length > 0) { <p>@a.Unvan</p> } @if (a.Adres.Length > 0) { <p>@a.Adres</p> } @if (a.Mersis.Length > 0) { <p>MERSİS @a.Mersis</p> }
+                <p class="dugmeler">@if (wa is not null) { <a class="dugme cizgili" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp</a> } @if (a.Instagram.StartsWith("https://")) { <a class="dugme cizgili" href="@a.Instagram" rel="noopener">@Ikon.Al("resim")Instagram</a> }</p></div>
+            <nav aria-label="Alışveriş"><h2>Alışveriş</h2><a href="/urunler">Bütün ürünler</a><a href="/siparis-takip">Sipariş takibi</a><a href="/uyelik">Hesabım</a><a href="/hizmet-talebi">Keşif ve montaj</a><a href="/rehber">Rehber</a></nav>
+            <nav aria-label="Bilgi"><h2>Bilgi</h2>@foreach (var p in SayfaDeposu.Menu()) { <a href="/sayfa/@p.Slug">@p.Baslik</a> }</nav>
+            <div><h2>İletişim</h2>@if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")">@a.Telefon</a> }
+                @if (a.Eposta.Length > 0) { <a href="mailto:@a.Eposta">@a.Eposta</a> } @if (a.Facebook.StartsWith("https://")) { <a href="@a.Facebook" rel="noopener">Facebook</a> } <a href="/iletisim">Bütün iletişim bilgileri</a>@if (a.CalismaSaatleri.Length > 0) { <p>@a.CalismaSaatleri</p> }</div>
         </div>
     </footer>
     <nav class="altmenu" aria-label="Hızlı menü">
-        <a href="/" aria-current="@Etkin("/")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Ana sayfa</a>
-        <a href="/urunler" aria-current="@Etkin("/urunler")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Ürünler</a>
-        <a href="/hizmet-talebi" aria-current="@Etkin("/hizmet-talebi")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/></svg>Keşif</a>
-        <a href="/sepet" aria-current="@Etkin("/sepet")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9.500" cy="19" r="1.3"/><circle cx="16.500" cy="19" r="1.3"/></svg>Sepet @if (adet > 0) { <b>@adet</b> }</a>
-        <a href="/siparis-takip" aria-current="@Etkin("/siparis-takip")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="1.700"/><circle cx="17" cy="18" r="1.700"/></svg>Takip</a>
+        <a href="/" aria-current="@Etkin("/")">@Ikon.Al("ev")Ana sayfa</a>
+        <a href="/urunler" aria-current="@(Etkin("/urun") ?? Etkin("/kategori"))">@Ikon.Al("izgara")Ürünler</a>
+        <a href="/hizmet-talebi" aria-current="@Etkin("/hizmet-talebi")">@Ikon.Al("kesif")Keşif</a>
+        <a href="/sepet" aria-current="@Etkin("/sepet")">@Ikon.Al("sepet")Sepet @if (adet > 0) { <b>@adet</b> }</a>
+        <a href="/uyelik" aria-current="@(Etkin("/uyelik") ?? Etkin("/siparis-takip"))">@Ikon.Al("hesap")Hesabım</a>
     </nav>
 </body>
 </html>

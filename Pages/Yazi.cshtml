@@ -1,0 +1,7 @@
+@page "/rehber/{slug}"
+@model YaziModel
+@{ var y = Model.Y; ViewData["Baslik"] = y.Baslik; ViewData["Aciklama"] = y.Ozet; ViewData["Kanonik"] = "/rehber/" + y.Slug; if (y.Kapak.Length > 0) { ViewData["Gorsel"] = "/g/" + y.Kapak; } }
+<article class="kap bolum dar yazi"><nav class="iz" aria-label="Konum"><a href="/rehber">Rehber</a></nav><h1>@y.Baslik</h1><p class="soluk">@Saat.Yerel(y.Tarih).ToString("d MMMM yyyy", Bicim.Tr)</p>
+@if (y.Kapak.Length > 0) { <img class="foto" src="/g/@y.Kapak" alt=""> }
+<p class="giris">@y.Ozet</p>@Html.Raw(Bicim.Html(y.Icerik))
+<aside class="kart-cagri"><h2>Emin değil misiniz?</h2><p>Yerinizi anlatın, uygun sistemi birlikte seçelim.</p><a class="dugme" href="/hizmet-talebi">Ücretsiz keşif isteyin</a></aside></article>

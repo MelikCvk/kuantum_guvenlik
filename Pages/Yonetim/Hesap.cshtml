@@ -1,7 +1,30 @@
 @page
 @model HesapModel
-@inject Veritabani Db
-@{ ViewData["Baslik"] = "Hesap"; using var b = Db.Ac(); var kayitlar = Dapper.SqlMapper.Query<Kayit>(b, "SELECT * FROM Kayit ORDER BY Id DESC LIMIT 100"); }
-<form method="post" class="form dar"><h2>Şifre değiştir</h2><label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label><label>Yeni şifre <small>en az 10 karakter</small><input name="yeni" type="password" autocomplete="new-password" minlength="10" required></label><label>Yeni şifre, tekrar<input name="tekrar" type="password" autocomplete="new-password" required></label><button class="dugme">Şifreyi değiştir</button></form>
-<form method="post" asp-page-handler="Cikis"><button class="dugme cizgili">Çıkış yap</button></form>
-<h2>Son işlemler</h2><ol class="gecmis">@foreach (var k in kayitlar) { <li>@k.Ne <time>@k.Kim, @Saat.Yaz(k.Zaman)</time></li> }</ol>
+@{ ViewData["Baslik"] = "Hesabım"; }
+<p class="soluk">@Model.Y.KullaniciAdi, @Roller.Hepsi[Model.Y.Rol].Ad</p>
+<div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<div class="kutular">
+<section class="kart dolu"><h2>@Ikon.Al("kalkan")İki aşamalı giriş</h2>
+@if (Model.KurtarmaKodlari is { } kodlar)
+{
+    <p class="bilgi">Açıldı. Telefonunuzu kaybederseniz bu kodlarla girersiniz; her biri bir kez çalışır. <b>Şimdi saklayın, bir daha gösterilmez.</b></p>
+    <pre class="kodlar">@string.Join("\n", kodlar)</pre><button type="button" class="dugme cizgili" data-kopyala="@string.Join("\n", kodlar)">Kodları kopyala</button>
+}
+else if (Model.Taslak is { } t)
+{
+    <ol class="yapilis"><li>Telefona Google Authenticator gibi bir doğrulama uygulaması kurun.</li><li>Karekodu uygulamayla okutun.</li><li>Uygulamadaki 6 haneli kodu yazın.</li></ol>
+    <img class="karekod" src="@Model.Karekod" alt="Doğrulama uygulaması karekodu" width="220" height="220"><p class="soluk">Okutamıyorsanız bu anahtarı elle girin:<br><code>@Model.GizliMetin</code></p>
+    <form method="post" asp-page-handler="TotpAc" class="form"><input type="hidden" name="taslak" value="@t"><label>Uygulamadaki kod<input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label><button class="dugme">Aç</button></form>
+}
+else if (Model.Y.Totp.Length > 0) { <p>Açık. Girişte şifreden sonra telefonunuzdaki kod da sorulur.</p><form method="post" asp-page-handler="TotpKapat" class="form"><label>Kapatmak için şifreniz<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme tehlike">Kapat</button></form> }
+else { <p>Kapalı. Açarsanız şifrenizi öğrenen biri telefonunuz olmadan giremez.</p><form method="post" asp-page-handler="TotpBasla" class="form"><label>Şu anki şifreniz<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme">Kurulumu başlat</button></form> }
+</section>
+<section class="kart dolu"><h2>@Ikon.Al("zil")Bildirimler</h2><p>Yeni sipariş, dekont ve talep gelince bu cihaza bildirim düşer. iPhone’da önce paneli ana ekrana ekleyip oradan açın.</p>
+    <p class="soluk">@(Model.CihazSayisi == 0 ? "Bildirim alan cihazınız yok." : $"{Model.CihazSayisi} cihazınız bildirim alıyor.")</p>
+    <form method="post" asp-page-handler="Abone" data-bildirim="@Model.AcikAnahtar" data-sil="?handler=AboneSil" class="dugmeler"><button class="dugme">Bu cihazda aç</button></form><p class="soluk" data-bildirim-durum></p>
+    @if (Model.CihazSayisi > 0) { <form method="post" asp-page-handler="Dene"><button class="dugme cizgili">Deneme bildirimi gönder</button></form> }
+</section>
+<section class="kart dolu"><h2>@Ikon.Al("ayar")Şifre değiştir</h2><form method="post" class="form"><label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label><label>Yeni şifre <small>en az 10 karakter</small><input name="yeni" type="password" autocomplete="new-password" minlength="10" required></label><label>Yeni şifre, tekrar<input name="tekrar" type="password" autocomplete="new-password" required></label><button class="dugme">Şifreyi değiştir</button></form></section>
+</div>
+<form method="post" asp-page-handler="Cikis"><button class="dugme cizgili">@Ikon.Al("cikis")Çıkış yap</button></form>
+@if (Model.Kayitlar.Count > 0) { <h2>Son işlemler</h2><ol class="gecmis kart dolu">@foreach (var k in Model.Kayitlar) { <li>@k.Ne <time>@k.Kim, @Saat.Yaz(k.Zaman)</time></li> }</ol> }

@@ -1,0 +1,22 @@
+@page "/uyelik"
+@model UyelikModel
+@{ ViewData["Baslik"] = "Hesabım"; ViewData["Gizli"] = true; }
+<div class="kap bolum">
+    <div class="bolumbas"><h1>Merhaba @Model.M.AdSoyad.Split(' ')[0]</h1><form method="post" asp-page-handler="Cikis"><button class="dugme cizgili">@Ikon.Al("cikis")Çıkış yap</button></form></div>
+    @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> }
+    <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
+    <div class="ikili">
+        <section><h2>Siparişleriniz</h2>
+            @if (Model.Siparisler.Count == 0) { <div class="bos"><p>Bu hesapla verilmiş sipariş yok. Üye olmadan verdiğiniz siparişi <a href="/siparis-takip">sipariş takibinden</a> açabilirsiniz.</p><a class="dugme" href="/urunler">Ürünlere bakın</a></div> }
+            <ul class="siparislerim">@foreach (var s in Model.Siparisler) { <li><a href="/siparis/@s.No?a=@s.Anahtar"><span><b>@s.No</b><small>@Saat.Yaz(s.Olusturma)</small></span><span class="sag"><b>@Bicim.Tl(s.Toplam)</b><span class="durum @Durumlar.Renk(s.Durum)">@Durumlar.Adlar[s.Durum]</span></span></a></li> }</ul>
+        </section>
+        <aside class="ozet">
+            <h2>Bilgileriniz</h2><p class="soluk">@Model.M.Eposta. Siparişte bu bilgiler dolu gelir.</p>
+            <form method="post" asp-page-handler="Bilgi" class="form">
+                <label>Ad soyad<input asp-for="F.AdSoyad" autocomplete="name" required><span asp-validation-for="F.AdSoyad"></span></label><label>Telefon<input asp-for="F.Telefon" type="tel" autocomplete="tel"><span asp-validation-for="F.Telefon"></span></label>
+                <div class="yan"><label>İl<input asp-for="F.Il" autocomplete="address-level1"></label><label>İlçe<input asp-for="F.Ilce" autocomplete="address-level2"></label></div><label>Açık adres<textarea asp-for="F.Adres" rows="3" autocomplete="street-address"></textarea></label><button class="dugme">Kaydet</button></form>
+            <details><summary>Şifre değiştir</summary><form method="post" asp-page-handler="Sifre" class="form"><label>Şu anki şifre<input name="eski" type="password" autocomplete="current-password" required></label><label>Yeni şifre <small>en az 10 karakter</small><input name="yeni" type="password" autocomplete="new-password" minlength="10" required></label><button class="dugme ikincil">Şifreyi değiştir</button></form></details>
+            <details><summary>Hesabı sil</summary><form method="post" asp-page-handler="Sil" class="form" data-sor="Hesabınız silinsin mi? Bu işlem geri alınamaz."><p class="soluk">Kayıtlı bilgileriniz silinir. Geçmiş siparişler yasal saklama süresi boyunca bizde kalır.</p><label>Şifreniz<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme tehlike">Hesabımı sil</button></form></details>
+        </aside>
+    </div>
+</div>

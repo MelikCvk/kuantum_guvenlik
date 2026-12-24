@@ -31,6 +31,10 @@ public sealed class Urun
     public string Ozellikler { get; set; } = "";
     public long Fiyat { get; set; }
     public long? EskiFiyat { get; set; }
+    /// <summary>KDV hariç liste fiyatı, sent. Doluysa Fiyat bundan kur ve kâr oranıyla hesaplanır.</summary>
+    public long? DolarFiyat { get; set; }
+    /// <summary>"Fiyat sorunuz": Fiyat alanı anlamsızdır, hiçbir yerde gösterilmez; ürün sepete eklenemez.</summary>
+    public bool FiyatSor { get; set; }
     public int KdvOrani { get; set; } = 20;
     /// <summary>Birim montaj bedeli; null ise bu ürün için montaj sunulmaz.</summary>
     public long? MontajFiyat { get; set; }
@@ -42,13 +46,120 @@ public sealed class Urun
     /// <summary>Kurulumla gelen örnek; siparişe kapalıdır, panelde kaydedilince gerçek ürüne döner.</summary>
     public bool Ornek { get; set; }
 
+    public List<Secenek> Secenekler { get; set; } = [];
+
     public string[] GorselListesi => Gorseller.Split(',', StringSplitOptions.RemoveEmptyEntries);
     public string? Kapak => GorselListesi.FirstOrDefault();
-    public bool Indirimli => EskiFiyat > Fiyat;
-    public bool Alinabilir => Aktif && !Ornek && Stok > 0;
+    public bool Indirimli => !FiyatSor && EskiFiyat > Fiyat;
+    public bool Alinabilir => Aktif && !Ornek && !FiyatSor && Stok > 0;
     public IEnumerable<(string Ad, string Deger)> OzellikListesi =>
         Ozellikler.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(s => s.Split(':', 2, StringSplitOptions.TrimEntries)).Where(p => p.Length == 2).Select(p => (p[0], p[1]));
+}
+
+/// <summary>Ürünün satın alınabilen çeşidi (2 MP, 4 MP gibi). Seçenekli üründe ürünün fiyatı en ucuz seçeneğin fiyatı, stoğu seçeneklerin toplamıdır.</summary>
+public sealed class Secenek
+{
+    public long Id { get; set; }
+    public long UrunId { get; set; }
+    public string Ad { get; set; } = "";
+    public long Fiyat { get; set; }
+    public int Stok { get; set; }
+    public int Sira { get; set; }
+}
+
+public sealed class Kupon
+{
+    public long Id { get; set; }
+    public string Kod { get; set; } = "";
+    /// <summary>Yüzde ya da Tutar'dan biri doludur.</summary>
+    public int Yuzde { get; set; }
+    public long Tutar { get; set; }
+    public long EnAz { get; set; }
+    /// <summary>yyyy-MM-dd, bu gün dahil; boşsa süresiz.</summary>
+    public string SonGun { get; set; } = "";
+    /// <summary>0 ise sınırsız.</summary>
+    public int Azami { get; set; }
+    public int Kullanilan { get; set; }
+    public bool Aktif { get; set; } = true;
+
+    public string? Engel(long araToplam, string bugun) =>
+        !Aktif ? "Bu kupon geçerli değil."
+        : SonGun.Length > 0 && string.CompareOrdinal(bugun, SonGun) > 0 ? "Bu kuponun süresi dolmuş."
+        : Azami > 0 && Kullanilan >= Azami ? "Bu kuponun kullanım hakkı dolmuş."
+        : araToplam < EnAz ? $"Bu kupon {Services.Bicim.Tl(EnAz)} ve üzeri ürün alışverişinde geçerli." : null;
+
+    public long Indirim(long araToplam) => Math.Min(araToplam, Yuzde > 0 ? araToplam * Yuzde / 100 : Tutar);
+}
+
+public sealed class Musteri
+{
+    public long Id { get; set; }
+    public string Eposta { get; set; } = "";
+    public string SifreOzeti { get; set; } = "";
+    public string Damga { get; set; } = "";
+    public string AdSoyad { get; set; } = "";
+    public string Telefon { get; set; } = "";
+    public string Il { get; set; } = "";
+    public string Ilce { get; set; } = "";
+    public string Adres { get; set; } = "";
+    public long Olusturma { get; set; }
+}
+
+public sealed class Yazi
+{
+    public long Id { get; set; }
+    public string Slug { get; set; } = "";
+    public string Baslik { get; set; } = "";
+    public string Ozet { get; set; } = "";
+    public string Icerik { get; set; } = "";
+    public string Kapak { get; set; } = "";
+    public string Cizim { get; set; } = "kamera";
+    public bool Yayinda { get; set; } = true;
+    public long Tarih { get; set; }
+}
+
+public sealed class Kampanya
+{
+    public long Id { get; set; }
+    public string Baslik { get; set; } = "";
+    public string Metin { get; set; } = "";
+    public string Dugme { get; set; } = "";
+    public string Baglanti { get; set; } = "/urunler";
+    public string Gorsel { get; set; } = "";
+    public string IlkGun { get; set; } = "";
+    public string SonGun { get; set; } = "";
+    public int Sira { get; set; }
+    public bool Aktif { get; set; } = true;
+}
+
+public sealed record TeklifKalemi(string Ad, int Adet, long Fiyat);
+
+public sealed class Teklif
+{
+    public long Id { get; set; }
+    public string No { get; set; } = "";
+    public string Anahtar { get; set; } = "";
+    public string Durum { get; set; } = "taslak";
+    public string AdSoyad { get; set; } = "";
+    public string Unvan { get; set; } = "";
+    public string Telefon { get; set; } = "";
+    public string Eposta { get; set; } = "";
+    public string Adres { get; set; } = "";
+    public string Baslik { get; set; } = "Kamera sistemi teklifi";
+    public string Kalemler { get; set; } = "[]";
+    public long Iskonto { get; set; }
+    public long Toplam { get; set; }
+    public string Notlar { get; set; } = "";
+    public string SonGun { get; set; } = "";
+    public long? TalepId { get; set; }
+    public long Olusturma { get; set; }
+    public long? Yanit { get; set; }
+
+    public List<TeklifKalemi> KalemListesi => System.Text.Json.JsonSerializer.Deserialize<List<TeklifKalemi>>(Kalemler)!;
+    public static readonly IReadOnlyDictionary<string, string> Adlar = new Dictionary<string, string>
+        { ["taslak"] = "Taslak", ["gonderildi"] = "Yanıt bekliyor", ["kabul"] = "Kabul edildi", ["red"] = "Reddedildi" };
+    public static string Renk(string d) => d switch { "kabul" => "iyi", "red" => "kotu", "gonderildi" => "bilgi", _ => "notr" };
 }
 
 public sealed class Banka
@@ -79,6 +190,12 @@ public sealed class Siparis
     public string MusteriNotu { get; set; } = "";
     public string IcNot { get; set; } = "";
     public long AraToplam { get; set; }
+    public long Indirim { get; set; }
+    public string KuponKod { get; set; } = "";
+    public long? MusteriId { get; set; }
+    /// <summary>Montaj randevusu: yyyy-MM-ddTHH:mm (Türkiye saati) ya da boş.</summary>
+    public string Randevu { get; set; } = "";
+    public long? TeknisyenId { get; set; }
     public long MontajToplam { get; set; }
     public long Kargo { get; set; }
     public long Toplam { get; set; }
@@ -98,6 +215,9 @@ public sealed class SiparisSatiri
     public long UrunId { get; set; }
     public string Ad { get; set; } = "";
     public string StokKodu { get; set; } = "";
+    public long? SecenekId { get; set; }
+    public string SecenekAd { get; set; } = "";
+    public string TamAd => SecenekAd.Length > 0 ? $"{Ad}, {SecenekAd}" : Ad;
     public long Fiyat { get; set; }
     public int KdvOrani { get; set; }
     public int Adet { get; set; }
@@ -160,6 +280,7 @@ public sealed class Talep
     public string Durum { get; set; } = "yeni";
     public string Randevu { get; set; } = "";
     public string IcNot { get; set; } = "";
+    public long? TeknisyenId { get; set; }
     public long Olusturma { get; set; }
 
     public static readonly IReadOnlyDictionary<string, string> Turler = new Dictionary<string, string>

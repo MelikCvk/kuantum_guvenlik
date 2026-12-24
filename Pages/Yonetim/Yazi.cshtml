@@ -1,0 +1,11 @@
+@page "{id:long?}"
+@model PanelYaziModel
+@{ var y = Model.Y; ViewData["Baslik"] = y.Id == 0 ? "Yeni yazı" : y.Baslik; }
+<form method="post" enctype="multipart/form-data" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<label>Başlık<input asp-for="Y.Baslik" maxlength="140" required></label><label>Özet <small>listede ve Google’da görünür</small><textarea asp-for="Y.Ozet" rows="2" maxlength="300" required></textarea></label>
+<label>Yazı <small>“## ” başlık, “- ” madde yapar</small><textarea asp-for="Y.Icerik" rows="18" required></textarea></label>
+<div class="yan"><label>Kapak fotoğrafı <small>yoksa seçtiğiniz çizim görünür</small><input type="file" name="dosya" accept="image/jpeg,image/png,image/webp" data-kucult></label><label>Çizim<select asp-for="Y.Cizim">@foreach (var (k, v) in KategorilerModel.Cizimler) { <option value="@k">@v</option> }</select></label></div>
+@if (y.Kapak.Length > 0) { <img class="onizleme" src="/g/@y.Kapak" alt=""><label class="onay"><input type="checkbox" name="kapakSil" value="true">Fotoğrafı kaldır</label> }
+<label class="onay"><input asp-for="Y.Yayinda">Yayında</label>
+<p class="dugmeler yapisik"><button class="dugme">Kaydet</button>@if (y.Id > 0 && y.Yayinda) { <a class="dugme cizgili" href="/rehber/@y.Slug">Sitede görün</a> }</p></form>
+@if (y.Id > 0) { <form method="post" asp-page-handler="Sil" asp-route-id="@y.Id" data-sor="Yazı silinsin mi?"><button class="dugme tehlike">Yazıyı sil</button></form> }

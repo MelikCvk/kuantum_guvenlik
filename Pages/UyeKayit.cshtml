@@ -1,0 +1,6 @@
+@page "/uyelik/kayit"
+@model UyeKayitModel
+@{ ViewData["Baslik"] = "Üye ol"; ViewData["Gizli"] = true; }
+<div class="kap bolum giris-kutu"><form method="post" class="form kart-form" asp-route-donus="@Model.Donus" data-tek><h1>Üye olun</h1><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+<label>Ad soyad<input name="AdSoyad" autocomplete="name" value="@Model.AdSoyad" required></label><label>E-posta<input name="Eposta" type="email" autocomplete="email" value="@Model.Eposta" required></label><label>Şifre <small>en az 10 karakter</small><input name="sifre" type="password" autocomplete="new-password" minlength="10" required></label><button class="dugme iri tam">Üye ol</button>
+<p class="soluk">Bilgileriniz <a href="/sayfa/kvkk" target="_blank">KVKK aydınlatma metnine</a> göre işlenir.</p></form><div class="yanit"><p>Hesabınız var mı? <a href="/uyelik/giris">Giriş yapın</a></p></div></div>

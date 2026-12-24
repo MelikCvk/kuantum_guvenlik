@@ -11,38 +11,47 @@ public sealed class SiparisDeposu(Veritabani db, Katalog katalog, TimeProvider z
     /// Siparişi tek işlemde oluşturur ve stoğu ayırır. Müşterinin gördüğü tutar değiştiyse ya da stok yetmiyorsa
     /// hiçbir şey yazılmaz. Aynı istek kodu ikinci kez gelirse (çift tıklama) ilk sipariş döner.
     /// </summary>
-    public (Siparis? Siparis, string? Hata, bool Yeni) Olustur(Siparis s, List<SepetKalemi> kalemler, long gorulenToplam, string istekKodu, SiteAyari ayar)
+    public (Siparis? Siparis, string? Hata, bool Yeni) Olustur(Siparis s, List<SepetKalemi> kalemler, long gorulenToplam, string istekKodu, SiteAyari ayar, string kuponKod = "")
     {
         using var b = db.Ac();
         using var t = b.BeginTransaction();
         if (b.QueryFirstOrDefault<Siparis>("SELECT * FROM Siparis WHERE IstekKodu = @istekKodu", new { istekKodu }, t) is { } var) return (var, null, false);
 
-        var o = SepetOzeti.Hesapla(kalemler, katalog.Bul(kalemler.Select(k => k.UrunId), b, t), ayar);
+        var urunler = katalog.Bul(kalemler.Select(k => k.UrunId), b, t);
+        var o = SepetOzeti.Hesapla(kalemler, urunler, ayar);
+        if (kuponKod.Length > 0)
+        {
+            var kupon = b.QueryFirstOrDefault<Kupon>("SELECT * FROM Kupon WHERE Kod = @kuponKod", new { kuponKod }, t);
+            if ((kupon is null ? "Bu kupon geçerli değil." : kupon.Engel(o.AraToplam, Saat.Gun(zaman.Ms()))) is { } engel) return (null, engel + " Sepetten kaldırıp devam edin.", false);
+            o = SepetOzeti.Hesapla(kalemler, urunler, ayar, kupon);
+            b.Execute("UPDATE Kupon SET Kullanilan = Kullanilan + 1 WHERE Id = @Id", kupon, t);
+        }
         if (o.Satirlar.Count == 0) return (null, "Sepetiniz boş.", false);
         if (o.Satirlar.Count != kalemler.Count) return (null, "Sepetinizdeki bir ürün satıştan kaldırıldı. Sepetinizi kontrol edin.", false);
-        if (o.Satirlar.FirstOrDefault(x => x.StokYetersiz) is { } y) return (null, $"“{y.Urun.Ad}” için yeterli stok kalmadı. Sepetinizi güncelleyin.", false);
+        if (o.Satirlar.FirstOrDefault(x => x.StokYetersiz) is { } y) return (null, $"“{y.Ad}” için yeterli stok kalmadı. Sepetinizi güncelleyin.", false);
         if (o.Toplam != gorulenToplam) return (null, $"Siz formu doldururken fiyat değişti. Yeni toplam {Bicim.Tl(o.Toplam)}. Kontrol edip yeniden onaylayın.", false);
 
         s.Olusturma = zaman.Ms();
         s.SonOdeme = s.Olusturma + ayar.OdemeSaati * 3_600_000L;
         s.Durum = Durumlar.Bekliyor;
         s.Anahtar = Anahtar.Uret(24);
-        (s.AraToplam, s.MontajToplam, s.Kargo, s.Toplam) = (o.AraToplam, o.Montaj, o.Kargo, o.Toplam);
+        (s.AraToplam, s.Indirim, s.KuponKod, s.MontajToplam, s.Kargo, s.Toplam) = (o.AraToplam, o.Indirim, kuponKod, o.Montaj, o.Kargo, o.Toplam);
         do s.No = Saat.Yerel(s.Olusturma).ToString("yyMMdd") + RandomNumberGenerator.GetInt32(1000, 10000);
         while (b.ExecuteScalar<int>("SELECT COUNT(*) FROM Siparis WHERE No = @No", s, t) > 0);
 
         var p = new DynamicParameters(s);
         p.Add("istekKodu", istekKodu);
         s.Id = b.ExecuteScalar<long>("""
-            INSERT INTO Siparis(No, Anahtar, IstekKodu, Durum, AdSoyad, Telefon, Eposta, Il, Ilce, Adres, Kurumsal, Unvan, VergiDairesi, VergiNo, MusteriNotu, AraToplam, MontajToplam, Kargo, Toplam, Sozlesme, Olusturma, SonOdeme)
-            VALUES(@No, @Anahtar, @istekKodu, @Durum, @AdSoyad, @Telefon, @Eposta, @Il, @Ilce, @Adres, @Kurumsal, @Unvan, @VergiDairesi, @VergiNo, @MusteriNotu, @AraToplam, @MontajToplam, @Kargo, @Toplam, @Sozlesme, @Olusturma, @SonOdeme) RETURNING Id
+            INSERT INTO Siparis(No, Anahtar, IstekKodu, Durum, AdSoyad, Telefon, Eposta, Il, Ilce, Adres, Kurumsal, Unvan, VergiDairesi, VergiNo, MusteriNotu, AraToplam, MontajToplam, Kargo, Toplam, Sozlesme, Olusturma, SonOdeme, Indirim, KuponKod, MusteriId)
+            VALUES(@No, @Anahtar, @istekKodu, @Durum, @AdSoyad, @Telefon, @Eposta, @Il, @Ilce, @Adres, @Kurumsal, @Unvan, @VergiDairesi, @VergiNo, @MusteriNotu, @AraToplam, @MontajToplam, @Kargo, @Toplam, @Sozlesme, @Olusturma, @SonOdeme, @Indirim, @KuponKod, @MusteriId) RETURNING Id
             """, p, t);
         foreach (var x in o.Satirlar)
         {
-            if (b.Execute("UPDATE Urun SET Stok = Stok - @Adet WHERE Id = @Id AND Stok >= @Adet", new { x.Adet, x.Urun.Id }, t) == 0)
-                return (null, $"“{x.Urun.Ad}” için yeterli stok kalmadı.", false);
-            b.Execute("INSERT INTO SiparisSatiri(SiparisId, UrunId, Ad, StokKodu, Fiyat, KdvOrani, Adet, MontajFiyat) VALUES(@sid, @Id, @Ad, @StokKodu, @Fiyat, @KdvOrani, @Adet, @m)",
-                new { sid = s.Id, x.Urun.Id, x.Urun.Ad, x.Urun.StokKodu, x.Urun.Fiyat, x.Urun.KdvOrani, x.Adet, m = x.Montaj ? x.Urun.MontajFiyat : null }, t);
+            if (b.Execute($"UPDATE {(x.Secenek is null ? "Urun" : "Secenek")} SET Stok = Stok - @Adet WHERE Id = @id AND Stok >= @Adet", new { x.Adet, id = x.Secenek?.Id ?? x.Urun.Id }, t) == 0)
+                return (null, $"“{x.Ad}” için yeterli stok kalmadı.", false);
+            Katalog.SecenekToplami(b, t, x.Urun.Id);
+            b.Execute("INSERT INTO SiparisSatiri(SiparisId, UrunId, Ad, StokKodu, Fiyat, KdvOrani, Adet, MontajFiyat, SecenekId, SecenekAd) VALUES(@sid, @Id, @Ad, @StokKodu, @Fiyat, @KdvOrani, @Adet, @m, @secId, @secAd)",
+                new { sid = s.Id, x.Urun.Id, x.Urun.Ad, x.Urun.StokKodu, x.Fiyat, x.Urun.KdvOrani, x.Adet, m = x.Montaj ? x.Urun.MontajFiyat : null, secId = x.Secenek?.Id, secAd = x.Secenek?.Ad ?? "" }, t);
         }
         Olay(b, t, s.Id, s.Durum, "Müşteri");
         t.Commit();
@@ -67,8 +76,16 @@ public sealed class SiparisDeposu(Veritabani db, Katalog katalog, TimeProvider z
         return true;
     }
 
-    private static void StokIade(SqliteConnection b, SqliteTransaction t, long id) =>
-        b.Execute("UPDATE Urun SET Stok = Stok + (SELECT SUM(Adet) FROM SiparisSatiri WHERE SiparisId = @id AND UrunId = Urun.Id) WHERE Id IN (SELECT UrunId FROM SiparisSatiri WHERE SiparisId = @id)", new { id }, t);
+    /// <summary>Ayrılan stoğu ve kupon hakkını geri verir. Seçenek bu arada silindiyse o satırın stoğu eklenmez.</summary>
+    private static void StokIade(SqliteConnection b, SqliteTransaction t, long id)
+    {
+        foreach (var x in b.Query<SiparisSatiri>("SELECT * FROM SiparisSatiri WHERE SiparisId = @id", new { id }, t).ToList())
+        {
+            b.Execute($"UPDATE {(x.SecenekId is null ? "Urun" : "Secenek")} SET Stok = Stok + @Adet WHERE Id = @hedef", new { x.Adet, hedef = x.SecenekId ?? x.UrunId }, t);
+            Katalog.SecenekToplami(b, t, x.UrunId);
+        }
+        b.Execute("UPDATE Kupon SET Kullanilan = MAX(0, Kullanilan - 1) WHERE Kod = (SELECT KuponKod FROM Siparis WHERE Id = @id)", new { id }, t);
+    }
 
     /// <summary>Süresi dolan ve dekontu gelmeyen siparişleri iptal eder, stoğu geri verir.</summary>
     public List<long> SuresiDolanlariIptalEt()
@@ -102,6 +119,18 @@ public sealed class SiparisDeposu(Veritabani db, Katalog katalog, TimeProvider z
 
     public void NotKaydet(long id, string icNot, string kargoFirma, string takipNo)
     { using var b = db.Ac(); b.Execute("UPDATE Siparis SET IcNot=@icNot, KargoFirma=@kargoFirma, TakipNo=@takipNo WHERE Id=@id", new { id, icNot, kargoFirma, takipNo }); }
+
+    public void RandevuVer(long id, string randevu, long? teknisyen) { using var b = db.Ac(); b.Execute("UPDATE Siparis SET Randevu=@randevu, TeknisyenId=@teknisyen WHERE Id=@id", new { id, randevu, teknisyen }); }
+    public List<Siparis> Musterinin(long musteri) { using var b = db.Ac(); return b.Query<Siparis>("SELECT * FROM Siparis WHERE MusteriId = @musteri ORDER BY Id DESC LIMIT 200", new { musteri }).ToList(); }
+
+    /// <summary>Son günlerin onaylanan satışı; satış olmayan gün 0 gelir.</summary>
+    public List<(DateTime Gun, long Tutar, int Adet)> GunlukSatis(int gun)
+    {
+        var bas = Saat.GunBasi(zaman.Ms()) - (gun - 1) * 86_400_000L;
+        using var b = db.Ac();
+        var l = b.Query<(long Olusturma, long Toplam)>("SELECT Olusturma, Toplam FROM Siparis WHERE Olusturma >= @bas AND Durum IN ('onaylandi','hazirlaniyor','kargoda','montaj','tamamlandi')", new { bas }).ToLookup(x => Saat.Yerel(x.Olusturma).Date);
+        return Enumerable.Range(0, gun).Select(i => Saat.Yerel(bas).Date.AddDays(i)).Select(g => (g, l[g].Sum(x => x.Toplam), l[g].Count())).ToList();
+    }
 
     public Siparis? Bul(long id) => Getir("Id = @d", id);
     public Siparis? NoIle(string no) => Getir("No = @d", no);

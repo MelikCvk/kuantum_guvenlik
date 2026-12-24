@@ -14,7 +14,7 @@ public abstract class PanelModel(Veritabani db) : PageModel
     protected void Kaydet(string ne, string? mesaj = null) { db.Kaydet(Kim, ne); TempData["Mesaj"] = mesaj ?? ne + "."; }
 }
 
-public sealed class PanelUrunlerModel(Katalog katalog, Veritabani db) : PanelModel(db)
+public sealed class PanelUrunlerModel(Katalog katalog, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
     [BindProperty(SupportsGet = true)] public string Ara { get; set; } = "";
     [BindProperty(SupportsGet = true)] public long? Kategori { get; set; }
@@ -27,15 +27,25 @@ public sealed class PanelUrunlerModel(Katalog katalog, Veritabani db) : PanelMod
     {
         if (!decimal.TryParse((yuzde ?? "").Replace('.', ',').Trim('%', ' '), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, Bicim.Tr, out var y) || y is < -90 or > 500 or 0)
             TempData["Hata"] = "Yüzde -90 ile 500 arasında bir sayı olmalı.";
-        else Kaydet($"{katalog.TopluFiyat(kat, marka, y)} ürünün fiyatı %{y.ToString(Bicim.Tr)} değişti");
+        else Kaydet($"{katalog.TopluFiyat(kat, marka, y, ayarlar.Oku())} ürünün fiyatı %{y.ToString(Bicim.Tr)} değişti");
+        return Redirect("/yonetim/urunler");
+    }
+
+    public IActionResult OnPostStok(long? kat, string? marka, int? stok)
+    {
+        if (stok is not (>= 0 and <= 1_000_000)) TempData["Hata"] = "Stok 0 ya da daha büyük olmalı.";
+        else Kaydet($"{katalog.TopluStok(kat, marka, stok.Value)} ürünün stoğu {stok} oldu");
         return Redirect("/yonetim/urunler");
     }
 }
 
-public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, Veritabani db) : PanelModel(db)
+public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
     [BindProperty] public Urun U { get; set; } = new() { Stok = 1 };
     [BindProperty] public string Fiyat { get; set; } = "";
+    [BindProperty] public string Dolar { get; set; } = "";
+    /// <summary>tl, dolar ya da sor</summary>
+    [BindProperty] public string FiyatTuru { get; set; } = "tl";
     [BindProperty] public string EskiFiyat { get; set; } = "";
     [BindProperty] public string MontajFiyat { get; set; } = "";
     [BindProperty] public int EskiStok { get; set; }
@@ -44,8 +54,26 @@ public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, Verita
     {
         if (id is not { } i) return Page();
         if (katalog.Bul(i) is not { } u) return NotFound();
-        (U, Fiyat, EskiFiyat, MontajFiyat, EskiStok) = (u, Bicim.Kutu(u.Fiyat), Bicim.Kutu(u.EskiFiyat), Bicim.Kutu(u.MontajFiyat), u.Stok);
+        FiyatTuru = u.FiyatSor ? "sor" : u.DolarFiyat is null ? "tl" : "dolar";
+        (U, Fiyat, Dolar, EskiFiyat, MontajFiyat, EskiStok) = (u, u.FiyatSor ? "" : Bicim.Kutu(u.Fiyat), Bicim.Kutu(u.DolarFiyat), Bicim.Kutu(u.EskiFiyat), Bicim.Kutu(u.MontajFiyat), u.Stok);
         return Page();
+    }
+
+    /// <summary>Formdaki seçenek satırları; adı boş olan satır yok sayılır.</summary>
+    private List<(Secenek S, int EskiStok)> Secenekler()
+    {
+        string[] D(string ad) => Request.Form[ad].Select(x => x ?? "").ToArray();
+        var (idler, adlar, fiyatlar, stoklar, eskiler) = (D("sId"), D("sAd"), D("sFiyat"), D("sStok"), D("sEski"));
+        var l = new List<(Secenek, int)>();
+        for (var i = 0; i < Math.Min(adlar.Length, 30); i++)
+        {
+            var ad = adlar[i].Trim();
+            if (ad.Length == 0) continue;
+            if (ad.Length > 60 || Bicim.Kurus(fiyatlar.ElementAtOrDefault(i)) is not { } f || f <= 0 || !int.TryParse(stoklar.ElementAtOrDefault(i), out var st) || st is < 0 or > 1_000_000)
+            { ModelState.AddModelError("", $"“{ad}” seçeneğinin fiyatını ve stoğunu kontrol edin."); continue; }
+            l.Add((new() { Id = long.TryParse(idler.ElementAtOrDefault(i), out var id) ? id : 0, Ad = ad, Fiyat = f, Stok = st }, int.TryParse(eskiler.ElementAtOrDefault(i), out var e) ? e : 0));
+        }
+        return l;
     }
 
     public async Task<IActionResult> OnPostAsync(long? id, List<IFormFile> fotolar, List<string> silinecek)
@@ -57,11 +85,21 @@ public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, Verita
         U.Ad = U.Ad.Trim(); U.Marka = U.Marka.Trim(); U.StokKodu = U.StokKodu.Trim();
         if (U.Ad.Length is < 2 or > 160) ModelState.AddModelError("", "Ürün adı 2-160 karakter olmalı.");
         if (katalog.Kategoriler(true).All(k => k.Id != U.KategoriId)) ModelState.AddModelError("", "Kategori seçin.");
-        if (Bicim.Kurus(Fiyat) is { } f and > 0) U.Fiyat = f; else ModelState.AddModelError("", "Fiyatı 1.250 ya da 1.250,50 biçiminde yazın.");
-        U.EskiFiyat = Bos(EskiFiyat, "İndirim öncesi fiyat"); U.MontajFiyat = Bos(MontajFiyat, "Montaj bedeli");
-        if (U.EskiFiyat is { } e && e <= U.Fiyat) ModelState.AddModelError("", "İndirim öncesi fiyat, satış fiyatından yüksek olmalı.");
-        if (U.Stok is < 0 or > 1_000_000) ModelState.AddModelError("", "Stok 0 ya da daha büyük olmalı.");
+        var secenekler = Secenekler();
+        U.Secenekler = secenekler.Select(x => x.S).ToList();
+        (U.DolarFiyat, U.FiyatSor) = (null, FiyatTuru == "sor");
         if (U.KdvOrani is < 0 or > 50) ModelState.AddModelError("", "KDV oranı 0-50 arasında olmalı.");
+        if (secenekler.Count > 0) { U.Fiyat = secenekler.Min(x => x.S.Fiyat); U.Stok = eski?.Stok ?? 0; EskiStok = U.Stok; }
+        else if (U.FiyatSor) U.Fiyat = eski?.Fiyat ?? 100;
+        else if (FiyatTuru == "dolar")
+        {
+            if (Bicim.Kurus(Dolar) is { } c and > 0) { U.DolarFiyat = c; U.Fiyat = Katalog.TlFiyat(c, U.KdvOrani, ayarlar.Oku()); }
+            else ModelState.AddModelError("", "Liste fiyatını 97 ya da 97,50 biçiminde yazın.");
+        }
+        else if (Bicim.Kurus(Fiyat) is { } f and > 0) U.Fiyat = f; else ModelState.AddModelError("", "Fiyatı 1.250 ya da 1.250,50 biçiminde yazın.");
+        U.EskiFiyat = Bos(EskiFiyat, "İndirim öncesi fiyat"); U.MontajFiyat = Bos(MontajFiyat, "Montaj bedeli");
+        if (!U.FiyatSor && U.EskiFiyat is { } e && e <= U.Fiyat) ModelState.AddModelError("", "İndirim öncesi fiyat, satış fiyatından yüksek olmalı.");
+        if (U.Stok is < 0 or > 1_000_000) ModelState.AddModelError("", "Stok 0 ya da daha büyük olmalı.");
         var liste = U.GorselListesi.ToList();
         if (liste.Count - silinecek.Count + fotolar.Count > 12) ModelState.AddModelError("", "Bir üründe en fazla 12 fotoğraf olabilir.");
         if (!ModelState.IsValid) return Page();
@@ -75,8 +113,9 @@ public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, Verita
         }
         U.Gorseller = string.Join(',', liste);
         var kayitId = katalog.Kaydet(U, EskiStok);
+        katalog.SecenekleriKaydet(kayitId, secenekler);
         foreach (var g in silinecek.Where(g => eski!.GorselListesi.Contains(g))) dosyalar.Sil(g, false);
-        Kaydet($"Ürün kaydedildi: {U.Ad}, {Bicim.Tl(U.Fiyat)}", "Kaydedildi.");
+        Kaydet($"Ürün kaydedildi: {U.Ad}, {(U.FiyatSor ? "fiyat sorunuz" : Bicim.Tl(U.Fiyat))}", "Kaydedildi.");
         if (hatalar.Count > 0) TempData["Hata"] = string.Join(" ", hatalar);
         return Redirect("/yonetim/urun/" + kayitId);
     }
@@ -101,13 +140,13 @@ public sealed class PanelUrunModel(Katalog katalog, DosyaDeposu dosyalar, Verita
 
 public sealed class KategorilerModel(Katalog katalog, Veritabani db) : PanelModel(db)
 {
-    private static readonly string[] Ikonlar = ["kamera", "dome", "wifi", "bebek", "solar", "kayit", "paket", "alarm", "gecis", "kablo"];
+    public static readonly IReadOnlyDictionary<string, string> Cizimler = new Dictionary<string, string> { ["kamera"] = "Bullet kamera", ["dome"] = "Dome kamera", ["wifi"] = "Wi-Fi kamera", ["bebek"] = "Bebek kamerası", ["solar"] = "Solar kamera", ["kayit"] = "Kayıt cihazı", ["paket"] = "Paket", ["ikili"] = "Dome ve bullet kamera", ["ptz"] = "Speed dome kamera", ["ozel"] = "Fisheye kamera", ["switch"] = "Switch", ["monitor"] = "Monitör", ["montaj"] = "Montaj braketi", ["sunucu"] = "Sunucu", ["alarm"] = "Alarm", ["gecis"] = "Geçiş kontrol", ["kablo"] = "Kablo" };
     public void OnGet() { }
 
     public IActionResult OnPost(long id, string ad, string ikon, int sira, string aciklama, bool aktif)
     {
         ad = ad.Trim();
-        if (ad.Length is < 2 or > 60 || !Ikonlar.Contains(ikon)) TempData["Hata"] = "Kategori adı 2-60 karakter olmalı.";
+        if (ad.Length is < 2 or > 60 || !Cizimler.ContainsKey(ikon)) TempData["Hata"] = "Kategori adı 2-60 karakter olmalı.";
         else { katalog.KategoriKaydet(new() { Id = id, Ad = ad, Ikon = ikon, Sira = sira, Aciklama = aciklama.Trim(), Aktif = aktif }); Kaydet($"Kategori kaydedildi: {ad}"); }
         return RedirectToPage();
     }
@@ -127,7 +166,7 @@ public sealed class BankalarModel(BankaDeposu bankalar, HesapDeposu hesap, Giris
     {
         var ip = Bicim.Ip(HttpContext);
         if (sinir.Sinir.KilitliMi(ip)) { TempData["Hata"] = "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin."; return false; }
-        if (hesap.SifreDogruMu(sifre ?? "")) return true;
+        if (hesap.SifreDogruMu(HesapDeposu.KimlikId(User), sifre ?? "")) return true;
         sinir.Sinir.Hata(ip); TempData["Hata"] = "Şifre yanlış. Hesap değiştirilmedi."; return false;
     }
 
@@ -143,7 +182,7 @@ public sealed class BankalarModel(BankaDeposu bankalar, HesapDeposu hesap, Giris
     public IActionResult OnPostSil(long id, string? sifre) { if (SifreTamam(sifre)) { bankalar.Sil(id); Kaydet("Banka hesabı silindi"); } return RedirectToPage(); }
 }
 
-public sealed class PanelSiparisModel(SiparisDeposu siparisler, Postaci posta, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
+public sealed class PanelSiparisModel(SiparisDeposu siparisler, Postaci posta, Bildirici bildirici, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
     public Siparis S { get; private set; } = new();
     public IActionResult OnGet(long id) { if (siparisler.Bul(id) is not { } s) return NotFound(); S = s; return Page(); }
@@ -154,6 +193,7 @@ public sealed class PanelSiparisModel(SiparisDeposu siparisler, Postaci posta, A
         else if (siparisler.Bul(id) is { } s)
         {
             Kaydet($"Sipariş {s.No}: {Durumlar.Adlar[yeni]}");
+            bildirici.Siparise(s);
             posta.Musteriye(s, $"{Adres.Kok(HttpContext, ayarlar.Oku())}/siparis/{s.No}?a={s.Anahtar}", yeni switch
             {
                 Durumlar.Kargoda when s.TakipNo.Length > 0 => $"Kargo: {s.KargoFirma}, takip numarası {s.TakipNo}",
@@ -163,19 +203,38 @@ public sealed class PanelSiparisModel(SiparisDeposu siparisler, Postaci posta, A
         return RedirectToPage(new { id });
     }
 
+    public IActionResult OnPostRandevu(long id, string? randevu, long? teknisyen)
+    {
+        if (siparisler.Bul(id) is not { } s) return NotFound();
+        if (!string.IsNullOrEmpty(randevu) && !TaleplerModel.Randevu(randevu, out randevu)) { TempData["Hata"] = "Randevu için tarih ve saat seçin."; return RedirectToPage(new { id }); }
+        siparisler.RandevuVer(id, randevu ?? "", teknisyen);
+        Kaydet($"Sipariş {s.No}: montaj randevusu {(string.IsNullOrEmpty(randevu) ? "kaldırıldı" : "kaydedildi")}");
+        if (teknisyen is { } t && !string.IsNullOrEmpty(randevu) && (s.TeknisyenId != t || s.Randevu != randevu)) bildirici.Kisiye(t, "Montaj işi", $"{s.AdSoyad}, {s.Ilce}: {TaleplerModel.Oku(randevu)}", "/yonetim/takvim?gun=" + randevu[..10]);
+        return RedirectToPage(new { id });
+    }
+
     public IActionResult OnPostNot(long id, string icNot, string kargoFirma, string takipNo)
     { siparisler.NotKaydet(id, icNot, kargoFirma.Trim(), takipNo.Trim()); TempData["Mesaj"] = "Kaydedildi."; return RedirectToPage(new { id }); }
 }
 
-public sealed class TaleplerModel(TalepDeposu talepler, Veritabani db) : PanelModel(db)
+public sealed class TaleplerModel(TalepDeposu talepler, Bildirici bildirici, Veritabani db) : PanelModel(db)
 {
     public void OnGet() { }
 
-    public IActionResult OnPost(long id, string durum, string randevu, string icNot, string liste)
+    /// <summary>Tarayıcının gönderdiği tarih-saati veritabanı biçimine (yyyy-MM-ddTHH:mm) çevirir.</summary>
+    public static bool Randevu(string? s, out string sonuc)
+    { var oldu = DateTime.TryParse(s, CultureInfo.InvariantCulture, out var d); sonuc = oldu ? d.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture) : ""; return oldu; }
+    public static string Oku(string? randevu) => DateTime.TryParse(randevu, CultureInfo.InvariantCulture, out var d) ? d.ToString("d MMMM dddd HH:mm", Bicim.Tr) : "";
+
+    public IActionResult OnPost(long id, string durum, string randevu, string icNot, string liste, long? teknisyen)
     {
-        if (!Talep.TalepDurumlari.ContainsKey(durum)) return BadRequest();
-        if (durum == "planlandi" && !DateTime.TryParse(randevu, CultureInfo.InvariantCulture, out _)) TempData["Hata"] = "Randevu vermek için tarih ve saat seçin.";
-        else { talepler.Guncelle(id, durum, randevu, icNot); Kaydet($"Talep güncellendi: {Talep.TalepDurumlari[durum]}"); }
+        if (!Talep.TalepDurumlari.ContainsKey(durum) || talepler.Bul(id) is not { } eski) return BadRequest();
+        if (!Randevu(randevu, out var r) && durum == "planlandi") TempData["Hata"] = "Randevu vermek için tarih ve saat seçin.";
+        else
+        {
+            talepler.Guncelle(id, durum, r, icNot, teknisyen); Kaydet($"Talep {eski.No}: {Talep.TalepDurumlari[durum]}");
+            if (teknisyen is { } t && durum == "planlandi" && (eski.TeknisyenId != t || eski.Randevu != r)) bildirici.Kisiye(t, Talep.Turler[eski.Tur], $"{eski.AdSoyad}, {eski.Ilce}: {Oku(r)}", "/yonetim/takvim?gun=" + r[..10]);
+        }
         return Redirect("/yonetim/talepler?durum=" + Uri.EscapeDataString(liste));
     }
 }
@@ -203,7 +262,7 @@ public sealed class PanelSayfaModel(SayfaDeposu sayfalar, Veritabani db) : Panel
     public IActionResult OnPostSil(string slug) { sayfalar.Sil(slug); Kaydet($"Sayfa silindi: {slug}"); return Redirect("/yonetim/sayfalar"); }
 }
 
-public sealed class AyarlarModel(AyarDeposu ayarlar, DosyaDeposu dosyalar, Postaci posta, Veritabani db) : PanelModel(db)
+public sealed class AyarlarModel(AyarDeposu ayarlar, Katalog katalog, DosyaDeposu dosyalar, Postaci posta, Veritabani db) : PanelModel(db)
 {
     [BindProperty(SupportsGet = true, Name = "bolum")] public string Bolum { get; set; } = SiteAyari.F;
     public SiteAyari A { get; private set; } = new();
@@ -220,6 +279,7 @@ public sealed class AyarlarModel(AyarDeposu ayarlar, DosyaDeposu dosyalar, Posta
     {
         if (!SiteAyari.Bolumler.Contains(Bolum)) return BadRequest();
         A = ayarlar.Oku();
+        var (kur, kar) = (A.DolarKuru, A.KarOrani);
         var silinecek = new List<string>();
         foreach (var (o, g, ipucu, tur) in Alanlar(Bolum))
         {
@@ -251,7 +311,8 @@ public sealed class AyarlarModel(AyarDeposu ayarlar, DosyaDeposu dosyalar, Posta
         if (!ModelState.IsValid) return Page();
         ayarlar.Yaz(A);
         foreach (var d in silinecek) dosyalar.Sil(d, false);
-        Kaydet($"Ayarlar kaydedildi: {Bolum}", "Ayarlar kaydedildi.");
+        var fiyat = (kur, kar) == (A.DolarKuru, A.KarOrani) ? "" : $" {katalog.KuruUygula(A)} ürünün TL fiyatı yeni kura göre güncellendi.";
+        Kaydet($"Ayarlar kaydedildi: {Bolum}{(fiyat.Length > 0 ? $", kur {Bicim.Kutu(A.DolarKuru)}, kâr %{A.KarOrani}" : "")}", "Ayarlar kaydedildi." + fiyat);
         return RedirectToPage(new { bolum = Bolum });
     }
 

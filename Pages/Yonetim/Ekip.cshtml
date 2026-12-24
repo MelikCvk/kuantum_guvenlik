@@ -1,0 +1,18 @@
+@page
+@model EkipModel
+@{ ViewData["Baslik"] = "Ekip"; }
+<p>Çalışanlarınıza yalnızca işleri kadar yetki verin. Her değişiklikte kendi şifreniz sorulur.</p>
+@foreach (var y in Model.Liste)
+{
+    <details class="kart"><summary><b>@y.Gorunen</b> <span class="durum bilgi">@Roller.Hepsi[y.Rol].Ad</span> @(y.Id == Model.Ben ? "siz" : "")<small>@y.KullaniciAdi, iki aşamalı giriş @(y.Totp.Length > 0 ? "açık" : "kapalı")</small></summary>
+    @if (y.Id == Model.Ben) { <p>Kendi şifrenizi ve iki aşamalı girişi <a href="/yonetim/hesap">Hesabım</a> sayfasından yönetin.</p> }
+    else
+    {
+        <form method="post" class="form"><input type="hidden" name="id" value="@y.Id"><div class="yan"><label>Rol<select name="rol">@foreach (var (k, v) in Roller.Hepsi) { <option value="@k" selected="@(k == y.Rol)">@v.Ad</option> }</select></label><label>Yeni şifre <small>yalnızca şifre yenilerken</small><input name="yeniSifre" type="password" autocomplete="new-password"></label><label>Kendi şifreniz<input name="sifre" type="password" autocomplete="current-password" required></label></div>
+        <p class="dugmeler"><button class="dugme" asp-page-handler="Rol">Rolü kaydet</button><button class="dugme cizgili" asp-page-handler="Sifre">Şifresini yenile</button><button class="dugme tehlike" asp-page-handler="Sil">Ekipten çıkar</button></p></form>
+    }
+    </details>
+}
+<section class="kart dolu"><h2>Yeni kişi ekle</h2><form method="post" asp-page-handler="Ekle" class="form"><div class="yan"><label>Ad soyad<input name="adSoyad" maxlength="80" required></label><label>Kullanıcı adı<input name="kullanici" maxlength="60" autocomplete="off" required></label><label>İlk şifresi <small>en az 10 karakter</small><input name="yeniSifre" type="password" minlength="10" autocomplete="new-password" required></label></div>
+<fieldset><legend>Yetkisi</legend><div class="secenekler">@foreach (var (k, v) in Roller.Hepsi.Reverse()) { <label class="onay kutu"><input type="radio" name="rol" value="@k" required><span>@v.Ad<small>@v.Aciklama</small></span></label> }</div></fieldset>
+<label>Kendi şifreniz<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme">Ekle</button></form></section>

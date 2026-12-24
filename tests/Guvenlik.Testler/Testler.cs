@@ -112,7 +112,7 @@ public class SiparisTestleri : IDisposable
     public void Ucretsiz_kargo_siniri_ve_toplu_fiyat()
     {
         var u = _o.Urun(); Assert.Equal(5000_00, _o.Ver(u.Id, 5, 5000_00).Siparis!.Toplam);
-        Assert.Equal(1, _o.Katalog.TopluFiyat(null, "", 12.5m)); Assert.Equal(1125_00, _o.Katalog.Bul(u.Id)!.Fiyat);
+        Assert.Equal(1, _o.Katalog.TopluFiyat(null, "", 12.5m, new())); Assert.Equal(1125_00, _o.Katalog.Bul(u.Id)!.Fiyat);
     }
 
     [Theory, InlineData("ışıklı"), InlineData("ISIKLI sahin"), InlineData("ŞAHİN")]

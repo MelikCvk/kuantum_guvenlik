@@ -53,5 +53,6 @@ public sealed class TalepDeposu(Veritabani db, TimeProvider zaman)
         return b.Query<Talep>("SELECT * FROM Talep WHERE (@d = 'acik' AND Durum IN ('yeni','arandi','planlandi')) OR Durum = @d ORDER BY CASE WHEN Durum = 'planlandi' THEN 1 ELSE 0 END, CASE WHEN Durum = 'planlandi' THEN Randevu END, Id DESC LIMIT 300", new { d = durum ?? "acik" }).ToList();
     }
 
-    public void Guncelle(long id, string durum, string randevu, string icNot) { using var b = db.Ac(); b.Execute("UPDATE Talep SET Durum=@durum, Randevu=@randevu, IcNot=@icNot WHERE Id=@id", new { id, durum, randevu, icNot }); }
+    public Talep? Bul(long id) { using var b = db.Ac(); return b.QueryFirstOrDefault<Talep>("SELECT * FROM Talep WHERE Id = @id", new { id }); }
+    public void Guncelle(long id, string durum, string randevu, string icNot, long? teknisyen) { using var b = db.Ac(); b.Execute("UPDATE Talep SET Durum=@durum, Randevu=@randevu, IcNot=@icNot, TeknisyenId=@teknisyen WHERE Id=@id", new { id, durum, randevu, icNot, teknisyen }); }
 }

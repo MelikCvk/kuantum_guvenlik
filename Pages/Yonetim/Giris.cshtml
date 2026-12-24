@@ -1,5 +1,13 @@
 @page
 @model GirisModel
-@{ ViewData["Baslik"] = "Yönetim girişi"; }
-<form method="post" class="form dar"><div asp-validation-summary="All" class="hatalar" role="alert"></div>
-<label>Kullanıcı adı<input name="ad" autocomplete="username" required></label><label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme">Giriş yap</button></form>
+@{ ViewData["Baslik"] = Model.Bilet is null ? "Yönetim girişi" : "Giriş kodu"; }
+<div asp-validation-summary="All" class="hatalar" role="alert"></div>
+@if (Model.Bilet is { } b)
+{
+    <form method="post" asp-page-handler="Kod" asp-route-donus="@Model.Donus" class="form"><input type="hidden" name="bilet" value="@b"><p>Doğrulama uygulamanızdaki 6 haneli kodu yazın. Telefonunuz yanınızda değilse kurtarma kodlarınızdan birini kullanın.</p>
+    <label>Kod<input name="kod" autocomplete="one-time-code" maxlength="12" required autofocus></label><button class="dugme iri tam">Devam et</button><a href="/yonetim/giris">Baştan başlayın</a></form>
+}
+else
+{
+    <form method="post" asp-route-donus="@Model.Donus" class="form"><label>Kullanıcı adı<input name="ad" autocomplete="username" required></label><label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label><button class="dugme iri tam">Giriş yap</button></form>
+}

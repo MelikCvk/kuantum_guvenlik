@@ -9,9 +9,23 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <!-- PDF kütüphanesinin getirdiği 8.0.1 sürümünde güvenlik açığı var -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <!-- 6.5 ve sonrası AGPL/ticari lisanslı; MIT olan son sürümde sabit tutulur -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="WebPush" Version="1.0.13" />
+  </ItemGroup>
+
+  <!-- PDF teklifte Türkçe harfler sunucuda yazı tipi kurulu olmadan da çıksın -->
+  <ItemGroup>
+    <EmbeddedResource Include="Kaynak\*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <!-- İlk açılışta bir kez içe aktarılan ürün listesi ve fotoğrafları -->
+    <EmbeddedResource Include="Kaynak\dahua-2023.zip" LogicalName="dahua-2023.zip" />
   </ItemGroup>
 
   <!-- tests: ayrı proje. App_Data: veritabanı, görseller, dekontlar; yayın paketine KESİNLİKLE girmez. -->

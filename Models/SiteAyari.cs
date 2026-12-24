@@ -35,9 +35,9 @@ public sealed class SiteAyari
     [Display(GroupName = A, Name = "Duyuru çubuğu", Description = "Boş bırakılırsa görünmez."), StringLength(160)] public string Duyuru { get; set; } = "";
     [Display(GroupName = A, Name = "Büyük başlık", Description = "*Yıldız* arasına yazılan kelime vurgu renginde görünür."), StringLength(120)] public string Baslik { get; set; } = "Güvenliğiniz *bizimle* güvende";
     [Display(GroupName = A, Name = "Başlık altı yazı"), DataType(DataType.MultilineText), StringLength(400)] public string AltBaslik { get; set; } = "Ev, iş yeri, site, okul, depo ve fabrikalar için kamera sistemleri. Ürünü alın ya da keşiften montaja kadar bize bırakın.";
-    [Display(GroupName = A, Name = "Kapak fotoğrafı", Description = "Boşsa çizimli plan görünür."), UIHint("gorsel")] public string KapakGorsel { get; set; } = "";
-    [Display(GroupName = A, Name = "Bölüm sırası", Description = "Her satıra bir bölüm. Satırı silerseniz bölüm gizlenir. Kullanılabilenler: kategoriler, one-cikanlar, indirimler, hizmetler, yeni-urunler, referanslar, sorular"), DataType(DataType.MultilineText), StringLength(300)]
-    public string BolumSirasi { get; set; } = "kategoriler\none-cikanlar\nhizmetler\nindirimler\nyeni-urunler\nreferanslar\nsorular";
+    [Display(GroupName = A, Name = "Kapak fotoğrafı", Description = "Boşsa ziyaretçiyi takip eden 3B kamera görünür."), UIHint("gorsel")] public string KapakGorsel { get; set; } = "";
+    [Display(GroupName = A, Name = "Bölüm sırası", Description = "Her satıra bir bölüm. Satırı silerseniz bölüm gizlenir. Kullanılabilenler: kampanyalar, kategoriler, one-cikanlar, izleme, hizmetler, indirimler, yeni-urunler, referanslar, rehber, sorular"), DataType(DataType.MultilineText), StringLength(300)]
+    public string BolumSirasi { get; set; } = "kampanyalar\nkategoriler\none-cikanlar\nizleme\nhizmetler\nindirimler\nyeni-urunler\nreferanslar\nrehber\nsorular";
     [Display(GroupName = A, Name = "Hizmetler", Description = "Her satır: Başlık | Açıklama"), DataType(DataType.MultilineText), StringLength(3000)]
     public string Hizmetler { get; set; } = "Kamera montajı | Yerinize gelir, kamera noktalarını birlikte belirler ve cihazları takarız.\nKurulum | Kaydı ve telefonunuzdan izlemeyi ayarlar, kullanımını gösteririz.\nBakım | Kayıtları, diskleri ve bağlantıları belirli aralıklarla kontrol ederiz.\nToplu sistem kurulumu | Site, okul, depo ve fabrikalarda çok kameralı sistemleri kurarız.\nTeknik destek | Görüntü gelmiyor ya da kayıt durduysa arızayı bulur, parçayı değiştiririz.";
     [Display(GroupName = A, Name = "Referanslar", Description = "Her satır: Yer | Yapılan iş. Boşsa bölüm görünmez. Yalnızca gerçek işlerinizi yazın."), DataType(DataType.MultilineText), StringLength(3000)] public string Referanslar { get; set; } = "";
@@ -46,6 +46,8 @@ public sealed class SiteAyari
 
     // --- Satış
     [Display(GroupName = S, Name = "Sipariş alımı açık", Description = "Kapalıyken ürünler ve fiyatlar görünür, sipariş verilemez.")] public bool SiparisAcik { get; set; }
+    [Display(GroupName = S, Name = "Dolar kuru (TL)", Description = "Dolar fiyatlı ürünlerin TL fiyatı buradan hesaplanır. Kaydedince hepsi güncellenir."), UIHint("para"), Range(1_00, 10_000_00, ErrorMessage = "Dolar kuru 1 ile 10.000 arasında olmalı.")] public long DolarKuru { get; set; } = 51_49;
+    [Display(GroupName = S, Name = "Kâr oranı (%)", Description = "Dolar fiyatlı ürünlerde liste fiyatının üzerine eklenir. Sonra KDV eklenir."), Range(0, 500)] public int KarOrani { get; set; }
     [Display(GroupName = S, Name = "Kargo ücreti (TL)"), UIHint("para")] public long KargoUcreti { get; set; } = 0;
     [Display(GroupName = S, Name = "Ücretsiz kargo alt sınırı (TL)", Description = "0 ise ücretsiz kargo sınırı yoktur."), UIHint("para")] public long UcretsizKargo { get; set; } = 0;
     [Display(GroupName = S, Name = "Ödeme süresi (saat)", Description = "Bu sürede dekont yüklenmez ya da ödeme onaylanmazsa sipariş iptal olur, stok geri döner."), Range(1, 720)] public int OdemeSaati { get; set; } = 48;

@@ -1,0 +1,6 @@
+@page
+@inject YaziDeposu Yazilar
+@{ ViewData["Baslik"] = "Yazılar"; var l = Yazilar.Liste(true); }
+<p>Rehber yazıları Google’dan gelen müşteriye yardım eder. Son üç yazı ana sayfada görünür.</p><p class="dugmeler"><a class="dugme" href="/yonetim/yazi">@Ikon.Al("arti")Yeni yazı</a></p>
+@if (l.Count == 0) { <div class="bos"><p>Henüz yazı yok.</p></div> }
+<ul class="liste">@foreach (var y in l) { <li><a href="/yonetim/yazi/@y.Id"><span><b>@y.Baslik</b><small>@Saat.Yaz(y.Tarih)</small></span><span class="sag"><span class="durum @(y.Yayinda ? "iyi" : "notr")">@(y.Yayinda ? "Yayında" : "Taslak")</span></span></a></li> }</ul>

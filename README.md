@@ -4,9 +4,12 @@ Kamera sistemleri satış ve hizmet sitesi. ASP.NET Core 10 (Razor Pages) + SQLi
 
 ## Neler var
 - **Mağaza:** kategori, arama, filtre, montaj seçeneği, sepet, üyeliksiz sipariş
+- **Ürün listesi:** Dahua 2023 Q4 fiyat listesi (366 ürün, fotoğraflı) ilk açılışta bir kez eklenir; sonrası panelden yönetilir
+- **Fiyat:** TL, dolar liste fiyatı (kur + kâr + KDV ile TL'ye çevrilir) ya da "Fiyat sorunuz". Kur ve kâr oranı: Ayarlar → Satış
+- **Üyelik, kupon, kampanya, rehber yazıları, PDF teklif, Excel ile toplu ürün, telefona bildirim**
 - **Ödeme:** havale/EFT; müşteri dekont yükler, ödemeyi yalnızca yönetici onaylar. Süresinde ödenmeyen sipariş iptal olur, stok geri döner
 - **Hizmet:** keşif, montaj, bakım ve arıza talebi; panelde randevu
-- **Yönetim (`/yonetim`):** ürün, kategori, sipariş, talep, banka hesabı, sayfa metinleri, görünüm, kargo, e-posta, işlem kaydı
+- **Yönetim (`/yonetim`):** ekip ve yetkiler, iki aşamalı giriş, takvim, ürün, kategori, sipariş, talep, banka hesabı, sayfa metinleri, görünüm, kargo, e-posta, işlem kaydı
 - **Uygulama gibi kullanım:** site ve panel ana ekrana ayrı ayrı eklenebilir
 
 ## Yayına alma (Plesk)

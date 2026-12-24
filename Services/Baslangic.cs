@@ -3,48 +3,44 @@ using Guvenlik.Models;
 
 namespace Guvenlik.Services;
 
-/// <summary>İlk açılışta kategoriler, siparişe kapalı örnek ürünler ve yasal metin taslakları. Bir kez çalışır.</summary>
+/// <summary>İlk açılışta kategoriler, rehber yazıları ve yasal metin taslakları. Bir kez çalışır.</summary>
 public static class Baslangic
 {
+    /// <summary>İçinde ürün olmayan kategori sitede görünmez.</summary>
+    internal static readonly (string Ad, string Ikon, string Aciklama)[] Kategoriler =
+    [
+        ("IP Dome Kamera", "dome", "Tavana ve duvara takılan, ağ kablosuyla çalışan kameralar"),
+        ("IP Bullet Kamera", "kamera", "Dış cephe ve uzun mesafe için ağ kameraları"),
+        ("HDCVI Kamera", "ikili", "Koaksiyel kabloyla çalışan kameralar"),
+        ("Kayıt Cihazları", "kayit", "IP ve HDCVI kameralar için kayıt cihazları"),
+        ("Speed Dome Kamera", "ptz", "Uzaktan dönen ve yakınlaştıran kameralar"),
+        ("Alarm Sistemleri", "alarm", "Panel, dedektör, siren ve kumandalar"),
+        ("Wi-Fi Kamera", "wifi", "Kablo çekmeden kurulan kameralar"),
+        ("Solar ve 4G Kamera", "solar", "Elektrik ve internet olmayan yerler için"),
+        ("Özel Kameralar", "ozel", "Fisheye, box, kişi sayma ve plaka okuma"),
+        ("Switch ve Ağ", "switch", "PoE switch, uzatıcı ve aktarım cihazları"),
+        ("Monitör ve Video Wall", "monitor", "İzleme ekranları ve ekran duvarı sistemleri"),
+        ("Montaj ve Aksesuar", "montaj", "Braket, bağlantı kutusu, lens ve muhafaza"),
+        ("Sunucular", "sunucu", "Çok kameralı sistemler için kayıt ve yönetim sunucuları"),
+        ("Bebek Kamerası", "bebek", "Odayı telefondan izleyin ve dinleyin"),
+        ("Hazır Paketler", "paket", "Kamera, kayıt cihazı ve kablo bir arada"),
+        ("Kablo ve Yedek Parça", "kablo", "Kablo, adaptör ve konnektör"),
+    ];
+
     public static void Ekle(Veritabani db, Katalog katalog, TimeProvider zaman)
     {
         using var b = db.Ac();
         if (b.ExecuteScalar<int>("SELECT COUNT(*) FROM Ayar WHERE Anahtar = 'baslangic'") > 0) return;
 
-        (string Ad, string Ikon, string Aciklama)[] kategoriler =
-        [
-            ("IP Kamera", "dome", "Ağ kablosuyla çalışan yüksek çözünürlüklü kameralar"),
-            ("AHD Kamera", "kamera", "Koaksiyel kabloyla çalışan kameralar"),
-            ("Wi-Fi Kamera", "wifi", "Kablo çekmeden kurulan kameralar"),
-            ("Bebek Kamerası", "bebek", "Odayı telefondan izleyin ve dinleyin"),
-            ("Solar Kamera", "solar", "Elektrik olmayan yerler için güneş panelli"),
-            ("Hazır Paketler", "paket", "Kamera, kayıt cihazı ve kablo bir arada"),
-            ("Kayıt Cihazları", "kayit", "NVR, DVR ve kayıt diskleri"),
-            ("Kablo ve Yedek Parça", "kablo", "Kablo, adaptör, konnektör ve bağlantı kutusu"),
-        ];
-        for (var i = 0; i < kategoriler.Length; i++)
-            katalog.KategoriKaydet(new() { Ad = kategoriler[i].Ad, Ikon = kategoriler[i].Ikon, Aciklama = kategoriler[i].Aciklama, Sira = i + 1 });
-        var k = katalog.Kategoriler(true).ToDictionary(x => x.Ikon, x => x.Id);
-
-        void U(string ikon, string ad, long tl, string kisa, string ozellik, long? montaj = null, bool one = false) => katalog.Kaydet(new()
-        {
-            KategoriId = k[ikon], Ad = ad, Fiyat = tl * 100, KisaAciklama = kisa, Ozellikler = ozellik, MontajFiyat = montaj * 100, OneCikan = one, Stok = 10, Ornek = true,
-            Aciklama = "Bu bir örnek üründür; fiyatı ve özellikleri gerçek değildir. Panelden düzenleyip kaydettiğinizde satışa açılır.",
-        });
-        U("kablo", "CAT6 kablo, 100 metre", 1500, "Dış mekâna uygun ağ kablosu", "Uzunluk: 100 m\nTür: CAT6");
-        U("kablo", "12V 5A kamera adaptörü", 350, "Dört kameraya kadar besleme", "Çıkış: 12 V, 5 A");
-        U("solar", "Güneş panelli dış mekân kamerası", 4200, "Bağ evi, şantiye ve tarla için", "Besleme: Güneş paneli ve pil\nBağlantı: 4G", 750);
-        U("bebek", "Hareketli bebek kamerası", 1400, "Telefondan izleyin, konuşun", "Bağlantı: Wi-Fi\nSes: Çift yönlü");
-        U("wifi", "Wi-Fi dış mekân kamerası", 1950, "Hareket algılayınca telefona bildirim", "Bağlantı: Wi-Fi\nKoruma: IP66", 500, true);
-        U("kayit", "8 kanal PoE kayıt cihazı", 6500, "Kameraları tek kabloyla besler ve kaydeder", "Kanal: 8\nDisk yuvası: 1\nBesleme: PoE", 750, true);
-        U("dome", "4 MP IP dome kamera", 1850, "Tavana takılan iç mekân kamerası", "Çözünürlük: 4 MP\nLens: 2.8 mm\nGece görüşü: 30 m\nKullanım: İç mekân", 600, true);
-        U("kamera", "4 MP AHD bullet kamera", 2100, "Dış cephe için gece görüşlü kamera", "Çözünürlük: 4 MP\nLens: 3.6 mm\nGece görüşü: 40 m\nKoruma: IP67", 600, true);
-        U("paket", "4 kameralı ev paketi", 14900, "4 kamera, kayıt cihazı, disk ve kablo", "Kamera: 4 adet, 4 MP\nKayıt: 8 kanal NVR\nDisk: 1 TB", 3500, true);
+        foreach (var (k, i) in Kategoriler.Select((k, i) => (k, i)))
+            katalog.KategoriKaydet(new() { Ad = k.Ad, Ikon = k.Ikon, Aciklama = k.Aciklama, Sira = i + 1 });
 
         var z = zaman.Ms();
         var sira = 0;
         foreach (var (slug, baslik, zorunlu, icerik) in Sayfalar)
             b.Execute("INSERT INTO Sayfa(Slug, Baslik, Icerik, Gorunur, Sira, Zorunlu, Guncelleme) VALUES(@slug, @baslik, @icerik, 1, @sira, @zorunlu, @z)", new { slug, baslik, icerik, sira = ++sira, zorunlu, z });
+        foreach (var ((baslik, cizim, ozet, icerik), i) in Yazilar.Select((x, i) => (x, i)))
+            b.Execute("INSERT INTO Yazi(Slug, Baslik, Ozet, Icerik, Cizim, Tarih) VALUES(@slug, @baslik, @ozet, @icerik, @cizim, @z)", new { slug = Bicim.Slug(baslik), baslik, ozet, icerik, cizim, z = z + i });
         b.Execute("INSERT INTO Ayar VALUES('baslangic', '1')");
     }
 
@@ -56,6 +52,58 @@ public static class Baslangic
             metin = metin.Replace(ad, d);
         return metin;
     }
+
+    private static readonly (string, string, string, string)[] Yazilar =
+    [
+        ("Kamerayı nereye takmalı?", "kamera", "Giriş, kasa ve depo için doğru yükseklik ve açı; komşuyu ve sokağı kayda almamak için dikkat edilecekler.", """
+            Kameranın yeri, çoğu zaman çözünürlüğünden daha önemlidir. Yanlış yere takılan yüksek çözünürlüklü kamera yalnızca kafaların üstünü gösterir.
+
+            ## Önce geçiş noktaları
+            - Ana giriş ve arka kapı
+            - Kasa ve ödeme alanı
+            - Depo kapısı ve yükleme alanı
+            - Otopark girişi
+
+            ## Yükseklik ve ışık
+            Yüz görmek istediğiniz yerde kamerayı çok yükseğe takmayın; 2,5 metre civarı hem yüzü gösterir hem de elle ulaşmayı zorlaştırır. Kamerayı doğrudan güneşe ya da vitrin ışığına çevirmeyin, görüntü karanlık çıkar.
+
+            ## Başkalarının alanını çekmeyin
+            Kamera yalnızca kendi alanınızı görmeli. Komşunun kapısını, penceresini ya da sokağın tamamını kaydetmek hukuki sorun doğurabilir. İş yerinde kamera olduğunu görünür bir yazıyla duyurun; soyunma odası ve tuvalet gibi yerlere kamera takılamaz.
+            """),
+        ("Kaç günlük kayıt için ne kadar disk gerekir?", "kayit", "Kamera sayısı ve görüntü ayarına göre disk hesabını kendiniz yapabilirsiniz.", """
+            Kayıt süresi üç şeye bağlıdır: kamera sayısı, her kameranın saniyede ürettiği veri ve diskin boyutu.
+
+            ## Kabaca hesap
+            Saniyede 1 megabit veri üreten bir kamera, kesintisiz kayıtta günde yaklaşık 10,8 GB yer kaplar.
+
+            - Saniyede 4 megabit üreten bir kamera günde yaklaşık 43 GB yazar.
+            - Aynı ayarda dört kamera günde yaklaşık 173 GB yazar.
+            - 2 TB disk bu dört kamerada yaklaşık 11 gün kayıt tutar.
+
+            ## Süreyi uzatmanın yolları
+            - Kesintisiz yerine hareket algılayınca kayıt yapın.
+            - H.265 sıkıştırmasını destekleyen cihaz seçin.
+            - Güvenlik kamerası için üretilmiş, sürekli yazmaya dayanıklı disk kullanın.
+
+            Disk dolunca kayıt cihazı en eski görüntünün üzerine yazar. Bir olay yaşadıysanız görüntüyü beklemeden dışarı aktarın.
+            """),
+        ("IP kamera mı, AHD kamera mı?", "dome", "İki sistemin farkı, hangisinin size uygun olduğu ve mevcut kablonuzu kullanıp kullanamayacağınız.", """
+            İki sistem de iyi görüntü verir. Seçimi genellikle binadaki kablo ve kamera sayısı belirler.
+
+            ## IP kamera
+            - Ağ kablosuyla çalışır. PoE destekleyen sistemde elektrik de aynı kablodan gider.
+            - Daha yüksek çözünürlük ve gelişmiş hareket algılama seçenekleri bulunur.
+            - Sonradan kamera eklemek kolaydır.
+
+            ## AHD kamera
+            - Koaksiyel kabloyla çalışır. Binada eski analog sistemin kablosu sağlamsa çoğu zaman yeniden kullanılabilir.
+            - Az kameralı sistemlerde genellikle daha ekonomiktir.
+            - Kameranın görüntü ve elektrik kablosu ayrıdır.
+
+            ## Hangisini seçmeli?
+            Yeni kablo çekilecekse IP sistem daha uzun ömürlü bir tercihtir. Eski kablolar duruyorsa önce sağlam olup olmadığına bakın; sağlamsa AHD bütçenizi korur. Emin değilseniz keşifte kablonuzu birlikte kontrol edelim.
+            """),
+    ];
 
     private static readonly (string, string, bool, string)[] Sayfalar =
     [
@@ -127,7 +175,7 @@ public static class Baslangic
             Veri sorumlusu {unvan} olarak kişisel verilerinizi 6698 sayılı Kanun kapsamında işleriz.
 
             ## İşlenen veriler
-            Ad soyad, telefon, e-posta, adres, fatura bilgileri, sipariş ve talep içeriği, yüklediğiniz dekont ve fotoğraflar.
+            Ad soyad, telefon, e-posta, adres, fatura bilgileri, sipariş, teklif ve talep içeriği, yüklediğiniz dekont ve fotoğraflar, üye olduysanız hesap bilgileri, bildirimleri açtıysanız cihazınızın bildirim adresi.
 
             ## Amaç ve hukuki sebep
             Siparişi hazırlamak, teslim etmek, montaj ve servis vermek, fatura düzenlemek ve yasal yükümlülükleri yerine getirmek. İşleme; sözleşmenin kurulması ve ifası ile hukuki yükümlülük sebeplerine dayanır.
@@ -143,6 +191,8 @@ public static class Baslangic
 
             ## Kullanılan çerezler
             - sepet: Sepetinizdeki ürünleri 30 gün hatırlar.
+            - kupon: Yazdığınız kupon kodunu 30 gün hatırlar.
+            - Üyelik çerezi: Giriş yaptıysanız oturumunuzu 60 gün açık tutar.
             - Güvenlik çerezi: Formların sizin tarafınızdan gönderildiğini doğrular.
             """),
     ];

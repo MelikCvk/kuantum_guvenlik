@@ -1,12 +1,15 @@
 @page "/hizmet-talebi"
 @model HizmetModel
 @{ ViewData["Baslik"] = "Keşif, montaj ve servis"; var a = AyarDeposu.Oku(); }
-<div class="kap bolum dar">
+<div class="kap bolum @(Model.TalepNo is null ? "hizmet-sayfa" : "dar")">
     @if (Model.TalepNo is { } n) { <h1>Talebinizi aldık</h1><p>Talep numaranız <b>@n</b>. Sizi arayıp uygun zamanı birlikte belirleyeceğiz.</p><a class="dugme ikincil" href="/">Ana sayfaya dönün</a> }
     else
     {
-        <h1>Keşif, montaj ve servis</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
-        <form method="post" enctype="multipart/form-data" class="form" data-tek>
+        <div class="yanbilgi"><h1>Keşif, montaj ve servis</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
+            <img src="~/gorsel/kamera.webp" asp-append-version="true" alt="" width="560" height="420">
+            <ol class="yapilis"><li>Formu doldurursunuz</li><li>Arayıp gün ve saati belirleriz</li><li>Yerinizi görür, kamera noktalarını ve fiyatı söyleriz</li></ol>
+            @if (a.Telefon.Length > 0) { <p>Aramak isterseniz: <a href="tel:@a.Telefon.Replace(" ", "")"><b>@a.Telefon</b></a></p> }</div>
+        <form method="post" enctype="multipart/form-data" class="form kart-form" data-tek>
             <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
             <fieldset><legend>Ne istiyorsunuz?</legend><div class="secimler">@foreach (var (k, v) in Talep.Turler) { <label class="onay kutu"><input type="radio" name="F.Tur" value="@k" checked="@(Model.F.Tur == k)">@v</label> }</div></fieldset>
             <div class="yan"><label>Ad soyad<input asp-for="F.AdSoyad" autocomplete="name" required><span asp-validation-for="F.AdSoyad"></span></label><label>Telefon<input asp-for="F.Telefon" type="tel" autocomplete="tel" required><span asp-validation-for="F.Telefon"></span></label></div>

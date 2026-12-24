@@ -7,6 +7,11 @@
 <div class="kap bolum">
     <h1>Sipariş @s.No</h1>
     <p><span class="durum @Durumlar.Renk(s.Durum)">@Durumlar.Adlar[s.Durum]</span></p>
+    @if (s.Durum is not (Durumlar.Iptal or Durumlar.Iade))
+    {
+        var adim = s.Durum switch { Durumlar.Bekliyor => 1, Durumlar.Dekont => 1, Durumlar.Onaylandi => 2, Durumlar.Hazirlaniyor => 2, Durumlar.Kargoda => 3, Durumlar.Montaj => 3, _ => 4 };
+        <ol class="adimcizgi">@foreach (var (ad, i) in new[] { "Sipariş", "Ödeme", "Hazırlık", s.MontajToplam > 0 || s.Durum == Durumlar.Montaj ? "Montaj" : "Kargo", "Tamam" }.Select((x, i) => (x, i))) { <li class="@(i < adim || adim == 4 ? "bitti" : i == adim ? "simdi" : "")" aria-current="@(i == adim ? "step" : null)"><span>@if (i < adim || adim == 4) { @Ikon.Al("onay") } else { @(i + 1) }</span>@ad</li> }</ol>
+    }
     @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> }
     <div class="ikili">
         <div>
@@ -27,14 +32,16 @@
                     </form>
                 </section>
             }
+            @if (DateTime.TryParse(s.Randevu, out var rnd)) { <section><h2>Montaj randevunuz</h2><p class="buyukce">@Ikon.Al("takvim")@rnd.ToString("d MMMM dddd, HH:mm", Bicim.Tr)</p></section> }
+            @if (s.Durum is not (Durumlar.Iptal or Durumlar.Iade or Durumlar.Tamamlandi)) { <form method="post" asp-page-handler="Abone" asp-route-no="@s.No" asp-route-a="@s.Anahtar" class="bildirim-ac" data-bildirim="@Model.AcikAnahtar" hidden><p>@Ikon.Al("zil")Durum değişince telefonunuza bildirim gelsin mi?</p><button class="dugme ikincil">Bildirimleri aç</button></form> }
             @if (s.TakipNo.Length > 0) { <section><h2>Kargo</h2><p>@s.KargoFirma, takip numarası <b>@s.TakipNo</b> <button type="button" class="dugme sessiz" data-kopyala="@s.TakipNo">Kopyala</button></p></section> }
             <section><h2>Geçmiş</h2><ol class="gecmis">@foreach (var o in s.Olaylar) { <li><b>@Durumlar.Adlar[o.Durum]</b> <time>@Saat.Yaz(o.Zaman)</time></li> }</ol></section>
             <p class="soluk">Bu sayfanın adresini saklayın. Kaybederseniz <a href="/siparis-takip">sipariş takibinden</a> numaranız ve telefonunuzla açabilirsiniz.</p>
             @if (a.WhatsAppBaglantisi($"Merhaba, {s.No} numaralı siparişim hakkında yazıyorum.") is { } wa) { <p><a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp’tan yazın</a></p> }
         </div>
         <aside class="ozet">
-            <ul class="kalemler">@foreach (var x in s.Satirlar) { <li><span>@x.Adet × @x.Ad@(x.MontajFiyat is not null ? " (montajlı)" : "")</span><span>@Bicim.Tl((x.Fiyat + (x.MontajFiyat ?? 0)) * x.Adet)</span></li> }</ul>
-            <partial name="_Ozet" model="new SepetOzeti([], s.AraToplam, s.MontajToplam, s.Kargo, s.Toplam)" />
+            <ul class="kalemler">@foreach (var x in s.Satirlar) { <li><span>@x.Adet × @x.TamAd@(x.MontajFiyat is not null ? " (montajlı)" : "")</span><span>@Bicim.Tl((x.Fiyat + (x.MontajFiyat ?? 0)) * x.Adet)</span></li> }</ul>
+            <partial name="_Ozet" model="SepetOzeti.Siparisten(s)" />
             <h2>Teslimat</h2><p>@s.AdSoyad<br>@s.Adres<br>@s.Ilce / @s.Il</p>
             <details><summary>Onayladığınız metinler</summary><div class="sozlesme">@s.Sozlesme</div></details>
         </aside>

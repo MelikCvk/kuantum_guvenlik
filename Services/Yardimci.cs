@@ -24,6 +24,8 @@ public static class Saat
 
     public static long Ms(this TimeProvider z) => z.GetUtcNow().ToUnixTimeMilliseconds();
     public static DateTime Yerel(long ms) => TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(ms), Turkiye).DateTime;
+    /// <summary>Türkiye takvim günü: yyyy-MM-dd.</summary>
+    public static string Gun(long ms) => Yerel(ms).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static string Yaz(long ms) => Yerel(ms).ToString("d MMMM yyyy HH:mm", Bicim.Tr);
     /// <summary>Türkiye gününün / ayının başlangıcı (UTC ms).</summary>
     public static long GunBasi(long ms) => Utc(Yerel(ms).Date);

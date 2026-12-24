@@ -1,0 +1,18 @@
+@page "{id:long?}"
+@model PanelTeklifModel
+@{ var t = Model.T; ViewData["Baslik"] = t.Id == 0 ? "Yeni teklif" : "Teklif " + t.No; var satirlar = Model.Kalemler.Concat(Enumerable.Repeat(("", "1", ""), Model.Kalemler.Count == 0 ? 3 : 1)); }
+@if (t.Id > 0) { <p><span class="durum @Teklif.Renk(t.Durum)">@Teklif.Adlar[t.Durum]</span> @if (t.Yanit is { } y) { <span class="soluk">@Saat.Yaz(y)</span> }</p>
+<div class="dugmeler">@if (t.Durum != "taslak") { <button type="button" class="dugme cizgili" data-kopyala="@Model.Baglanti">Bağlantıyı kopyala</button> @if (new SiteAyari { WhatsApp = t.Telefon }.WhatsAppBaglantisi($"Merhaba {t.AdSoyad}, teklifiniz hazır: {Model.Baglanti}") is { } wa) { <a class="dugme" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan yolla</a> } }<a class="dugme cizgili" href="/teklif/@t.No/pdf" target="_blank">@Ikon.Al("indir")PDF</a></div> }
+@if (!Model.Duzenlenebilir) { <p class="bilgi">Müşteri yanıtladığı için bu teklif değiştirilemez.</p><ul class="kalemler kart dolu">@foreach (var k in t.KalemListesi) { <li><span>@k.Adet × @k.Ad</span><span>@Bicim.Tl(k.Fiyat * k.Adet)</span></li> }<li><b>Toplam</b><b>@Bicim.Tl(t.Toplam)</b></li></ul> }
+else
+{
+<form method="post" class="form"><div asp-validation-summary="All" class="hatalar" role="alert"></div><input type="hidden" asp-for="T.TalepId">
+<section class="kart dolu form"><h2>Müşteri</h2><div class="yan"><label>Ad soyad<input asp-for="T.AdSoyad" maxlength="100" required></label><label>Şirket <small>varsa</small><input asp-for="T.Unvan" maxlength="200"></label></div><div class="yan"><label>Telefon<input asp-for="T.Telefon" type="tel" maxlength="30"></label><label>E-posta <small>yazarsanız teklif buraya gider</small><input asp-for="T.Eposta" type="email" maxlength="120"></label></div><label>Adres<input asp-for="T.Adres" maxlength="400"></label></section>
+<section class="kart dolu form"><h2>Ürün ve hizmetler</h2><label>Teklif başlığı<input asp-for="T.Baslik" maxlength="120"></label>
+<datalist id="urunler">@foreach (var u in Katalog.PanelListesi(null, null, false, 0).Where(u => !u.Ornek && u.Aktif)) { @if (u.Secenekler.Count == 0) { <option value="@u.Ad" data-fiyat="@(u.FiyatSor ? "" : Bicim.Kutu(u.Fiyat))"></option> } }<option value="Montaj ve kurulum"></option><option value="Kablo çekimi"></option></datalist>
+<div data-satirlar>@foreach (var (ad, adet, fiyat) in satirlar) { <div class="satirli"><label>Ad<input name="kAd" value="@ad" list="urunler" maxlength="160"></label><label>Adet<input name="kAdet" type="number" min="1" value="@adet"></label><label>Birim fiyat (TL)<input name="kFiyat" value="@fiyat" inputmode="decimal"></label><button type="button" class="dugme sessiz" data-satir-sil aria-label="Satırı sil">@Ikon.Al("kapat")</button></div> }</div>
+<p><button type="button" class="dugme cizgili" data-satir-ekle>@Ikon.Al("arti")Satır ekle</button></p><div class="yan"><label>İskonto (TL) <small>yoksa boş</small><input name="Iskonto" value="@Model.Iskonto" inputmode="decimal"></label><label>Son geçerlilik günü<input asp-for="T.SonGun" type="date" required></label></div><p class="canli-toplam" data-toplam></p></section>
+<label>Notlar <small>müşteri görür</small><textarea asp-for="T.Notlar" rows="4" maxlength="2000"></textarea></label>
+<p class="dugmeler yapisik"><button class="dugme" name="eylem" value="gonder">Kaydet ve gönder</button><button class="dugme cizgili" name="eylem" value="kaydet">Yalnızca kaydet</button></p></form>
+}
+@if (t.Id > 0) { <form method="post" asp-page-handler="Sil" asp-route-id="@t.Id" data-sor="Teklif silinsin mi? Müşterideki bağlantı da çalışmaz."><button class="dugme tehlike">Teklifi sil</button></form> }

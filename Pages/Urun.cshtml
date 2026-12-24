@@ -17,19 +17,33 @@
             @if (u.Marka.Length > 0) { <p class="soluk">@u.Marka</p> }
             <h1>@u.Ad</h1>
             <p>@u.KisaAciklama</p>
-            <p class="fiyat iri">@if (u.Indirimli) { <s>@Bicim.Tl(u.EskiFiyat!.Value)</s> } <strong>@Bicim.Tl(u.Fiyat)</strong> <small>KDV dahil</small></p>
+            <p class="fiyat iri">@if (u.Indirimli) { <s>@Bicim.Tl(u.EskiFiyat!.Value)</s> } @if (u.FiyatSor) { <strong>Fiyat sorunuz</strong> } else { <strong id="fiyat">@Bicim.Tl(u.Secenekler.Find(x => x.Stok > 0)?.Fiyat ?? u.Fiyat)</strong>@(" ")<small>KDV dahil</small> }</p>
             @if (u.Ornek) { <p class="uyari">Bu bir örnek üründür, satışta değildir.</p> }
-            else if (u.Stok <= 0) { <p class="uyari">Bu ürün şu an stokta yok.</p> }
+            else if (u.FiyatSor || u.Stok <= 0)
+            {
+                <p class="stok">@(u.FiyatSor ? "Güncel fiyat ve teslim süresi için bize yazın ya da arayın." : "Stok ve teslim süresi için bize yazın ya da arayın.")</p>
+                <p class="dugmeler">@if (wa is not null) { <a class="dugme iri" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan sorun</a> }@if (a.Telefon.Length > 0) { <a class="dugme iri cizgili" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")Arayın</a> }</p>
+            }
             else
             {
                 <p class="stok">@((u.Stok <= a.AzStok ? $"Son {u.Stok} ürün" : "Stokta var") + (a.TeslimSuresi.Length > 0 ? $", {a.TeslimSuresi} içinde kargoda" : ""))</p>
                 <form method="post" action="/sepet?handler=Ekle" class="al">
                     @Html.AntiForgeryToken()<input type="hidden" name="id" value="@u.Id">
+                    @if (u.Secenekler.Count > 0)
+                    {
+                        var ilk = u.Secenekler.First(x => x.Stok > 0).Id;
+                        <fieldset><legend>Seçenek</legend><div class="secenekler">@foreach (var x in u.Secenekler) { <label class="onay kutu"><input type="radio" name="secenek" value="@x.Id" checked="@(x.Id == ilk)" disabled="@(x.Stok <= 0)" data-fiyat="@Bicim.Tl(x.Fiyat)" data-stok="@Math.Min(x.Stok, 99)"><span>@x.Ad<small>@(x.Stok > 0 ? Bicim.Tl(x.Fiyat) : "Stokta yok")</small></span></label> }</div></fieldset>
+                    }
                     @if (u.MontajFiyat is { } m) { <label class="onay kutu"><input type="checkbox" name="montaj" value="true"><span>Montaj da istiyorum<small>Adet başına @(m == 0 ? "ücretsiz" : "+" + Bicim.Tl(m))</small></span></label> }
-                    <div class="satir"><label>Adet<input type="number" name="adet" value="1" min="1" max="@Math.Min(u.Stok, 99)"></label><button class="dugme">Sepete ekle</button></div>
+                    <div class="satir"><label>Adet<input type="number" name="adet" value="1" min="1" max="@Math.Min(u.Stok, 99)"></label><button class="dugme iri">@Ikon.Al("sepet")Sepete ekle</button></div>
                 </form>
             }
-            @if (wa is not null) { <p><a class="dugme cizgili" href="@wa" rel="noopener">WhatsApp’tan sorun</a></p> }
+            <ul class="guvence">
+                <li>@Ikon.Al("banka")<span>Havale ya da EFT ile ödeme</span></li>
+                @if (a.UcretsizKargo > 0) { <li>@Ikon.Al("kamyon")<span>@Bicim.Tl(a.UcretsizKargo) üzeri ücretsiz kargo</span></li> }
+                <li>@Ikon.Al("alet")<span>@(u.MontajFiyat is null ? "Montaj için ayrıca talep bırakabilirsiniz" : "İsterseniz yerinizde montajını yaparız")</span></li>
+            </ul>
+            @if (wa is not null && u.Alinabilir) { <p><a class="dugme cizgili tam" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan sorun</a></p> }
         </div>
     </div>
     @if (u.OzellikListesi.Any()) { <section class="dar bolum"><h2>Teknik özellikler</h2><table class="ozellik">@foreach (var (x, d) in u.OzellikListesi) { <tr><th scope="row">@x</th><td>@d</td></tr> }@if (u.StokKodu.Length > 0) { <tr><th scope="row">Ürün kodu</th><td>@u.StokKodu</td></tr> }</table></section> }
@@ -41,5 +55,5 @@
     <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?> {
         ["@context"] = "https://schema.org", ["@type"] = "Product", ["name"] = u.Ad, ["description"] = u.KisaAciklama, ["sku"] = u.StokKodu,
         ["image"] = u.GorselListesi.Select(x => kok + "/g/" + x), ["brand"] = u.Marka.Length > 0 ? new Dictionary<string, string> { ["@type"] = "Brand", ["name"] = u.Marka } : null,
-        ["offers"] = new Dictionary<string, object> { ["@type"] = "Offer", ["priceCurrency"] = "TRY", ["price"] = (u.Fiyat / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), ["availability"] = "https://schema.org/" + (u.Stok > 0 ? "InStock" : "OutOfStock"), ["url"] = kok + "/urun/" + u.Slug } }))</script>
+        ["offers"] = u.FiyatSor ? null : new Dictionary<string, object> { ["@type"] = "Offer", ["priceCurrency"] = "TRY", ["price"] = (u.Fiyat / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), ["availability"] = "https://schema.org/" + (u.Stok > 0 ? "InStock" : "OutOfStock"), ["url"] = kok + "/urun/" + u.Slug } }))</script>
 }

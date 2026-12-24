@@ -1,0 +1,11 @@
+@page
+@model KuponlarModel
+@{ ViewData["Baslik"] = "Kuponlar"; }
+<p>Kupon yalnızca ürün tutarından düşer; montaj ve kargoya uygulanmaz. İptal edilen siparişin kupon hakkı geri döner.</p>
+@foreach (var k in Model.Liste.Append(new Kupon()))
+{
+    <details class="kart" open="@(Model.Liste.Count == 0)"><summary>@if (k.Id == 0) { <text>Yeni kupon ekle</text> } else { <b>@k.Kod</b> <text>@(k.Yuzde > 0 ? $"%{k.Yuzde}" : Bicim.Tl(k.Tutar)) indirim</text><small>@k.Kullanilan@(k.Azami > 0 ? $"/{k.Azami}" : "") kez kullanıldı@(k.SonGun != "" ? ", son gün " + DateOnly.Parse(k.SonGun).ToString("d MMMM yyyy", Bicim.Tr) : "")@(k.Aktif ? "" : ", kapalı")</small> }</summary>
+    <form method="post" class="form"><input type="hidden" name="id" value="@k.Id"><div class="yan"><label>Kod<input name="kod" value="@k.Kod" maxlength="30" autocapitalize="characters" required></label><label>Tür<select name="tur"><option value="yuzde">Yüzde (%)</option><option value="tutar" selected="@(k.Tutar > 0)">Tutar (TL)</option></select></label><label>İndirim<input name="deger" value="@(k.Yuzde > 0 ? k.Yuzde.ToString() : k.Tutar > 0 ? Bicim.Kutu(k.Tutar) : "")" inputmode="decimal" required></label></div>
+    <div class="yan"><label>En az ürün tutarı (TL) <small>yoksa boş</small><input name="enAz" value="@(k.EnAz > 0 ? Bicim.Kutu(k.EnAz) : "")" inputmode="decimal"></label><label>Son gün <small>yoksa boş</small><input type="date" name="sonGun" value="@k.SonGun"></label><label>Kaç kez kullanılabilir <small>0 sınırsız</small><input type="number" name="azami" value="@k.Azami" min="0"></label></div><label class="onay"><input type="checkbox" name="aktif" value="true" checked="@k.Aktif">Kullanıma açık</label>
+    <p class="dugmeler"><button class="dugme">Kaydet</button>@if (k.Id > 0) { <button class="dugme tehlike" asp-page-handler="Sil" formnovalidate>Sil</button> }</p></form></details>
+}

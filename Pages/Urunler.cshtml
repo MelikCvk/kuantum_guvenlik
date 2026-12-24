@@ -7,9 +7,9 @@
     string Adres(int s) => "?" + string.Join('&', Request.Query.Where(q => q.Key != "sayfa").Select(q => $"{q.Key}={Uri.EscapeDataString(q.Value.ToString())}").Append("sayfa=" + s));
 }
 <div class="kap bolum">
-    <h1>@Model.Baslik</h1>
+    <div class="sayfabas"><div><h1>@Model.Baslik</h1>@if (Model.Kategori is { Aciklama.Length: > 0 } kk) { <p>@kk.Aciklama</p> }</div>@if (Model.Kategori is { } ki) { <img src="~/gorsel/@(ki.Ikon).webp" asp-append-version="true" alt="" width="560" height="420"> }</div>
     <nav class="cipler" aria-label="Kategoriler"><a href="/urunler" aria-current="@(Model.Kategori is null ? "page" : null)">Hepsi</a>@foreach (var k in Katalog.Kategoriler()) { <a href="/kategori/@k.Slug" aria-current="@(k.Slug == Model.Slug ? "page" : null)">@k.Ad</a> }</nav>
-    <form class="suzgec" method="get">
+    <details class="suzgec-kutu" open="@(Request.Query.Any(q => q.Key is not ("ara" or "sayfa") && q.Value != ""))"><summary>@Ikon.Al("ayar")Filtrele ve sırala</summary><form class="suzgec" method="get">
         @if (Model.Ara.Length > 0) { <input type="hidden" name="ara" value="@Model.Ara"> }
         @if (Model.Markalar.Count > 0) { <label>Marka<select name="marka"><option value="">Hepsi</option>@foreach (var m in Model.Markalar) { <option selected="@(m == Model.Marka)">@m</option> }</select></label> }
         <label>En az (TL)<input name="enAz" inputmode="decimal" value="@Model.EnAz" size="7"></label>
@@ -18,7 +18,7 @@
         <label class="onay"><input type="checkbox" name="stokta" value="true" checked="@Model.Stokta">Stokta olanlar</label>
         <label class="onay"><input type="checkbox" name="indirimli" value="true" checked="@Model.Indirimli">İndirimdekiler</label>
         <button class="dugme ikincil">Uygula</button>
-    </form>
+    </form></details>
     <p class="soluk">@Model.Toplam ürün</p>
     @if (Model.Liste.Count == 0) { <div class="bos"><p>Bu seçimlere uyan ürün yok.</p><a class="dugme ikincil" href="/urunler">Bütün ürünlere bakın</a></div> }
     <div class="izgara">@foreach (var u in Model.Liste) { <partial name="_UrunKarti" model="u" /> }</div>

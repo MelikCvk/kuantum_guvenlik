@@ -3,6 +3,7 @@
 @{ ViewData["Baslik"] = "Sipariş ver"; ViewData["Gizli"] = true; }
 <div class="kap bolum">
     <h1>Sipariş bilgileri</h1>
+    @if (!Model.Uyeli) { <p class="bilgi">Üye olmadan devam edebilirsiniz. <a href="/uyelik/giris?donus=/siparis-ver">Giriş yaparsanız</a> bilgileriniz dolu gelir, siparişiniz hesabınızda görünür.</p> }
     <div asp-validation-summary="ModelOnly" class="hatalar" role="alert"></div>
     <form method="post" class="ikili" data-tek>
         <div class="form">
@@ -24,7 +25,7 @@
             <label>Sipariş notu <small>isteğe bağlı</small><textarea asp-for="F.MusteriNotu" rows="2"></textarea><span asp-validation-for="F.MusteriNotu"></span></label>
         </div>
         <aside class="ozet">
-            <ul class="kalemler">@foreach (var s in Model.Ozet.Satirlar) { <li><span>@s.Adet × @s.Urun.Ad@(s.Montaj ? " (montajlı)" : "")</span><span>@Bicim.Tl(s.UrunTutari + s.MontajTutari)</span></li> }</ul>
+            <ul class="kalemler">@foreach (var s in Model.Ozet.Satirlar) { <li><span>@s.Adet × @s.Ad@(s.Montaj ? " (montajlı)" : "")</span><span>@Bicim.Tl(s.UrunTutari + s.MontajTutari)</span></li> }</ul>
             <partial name="_Ozet" model="Model.Ozet" />
             <p>Ödeme havale ya da EFT ile. Hesap bilgileri siparişten sonra ekrana gelir.</p>
             <label class="onay"><input type="checkbox" name="Onay" value="true" required><span><a href="/sayfa/on-bilgilendirme" target="_blank">Ön bilgilendirme formunu</a> ve <a href="/sayfa/mesafeli-satis-sozlesmesi" target="_blank">mesafeli satış sözleşmesini</a> okudum, onaylıyorum.</span></label><span asp-validation-for="Onay"></span>

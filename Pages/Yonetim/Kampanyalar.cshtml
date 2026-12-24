@@ -1,0 +1,12 @@
+@page
+@model KampanyalarModel
+@{ ViewData["Baslik"] = "Kampanyalar"; }
+<p>Ana sayfanın üstünde büyük görselle görünür. Tarihi geçen kampanya kendiliğinden kalkar.</p>
+@foreach (var k in Model.Liste.Append(new Kampanya { Dugme = "İnceleyin" }))
+{
+    <details class="kart" open="@(Model.Liste.Count == 0)"><summary>@if (k.Id == 0) { <text>Yeni kampanya ekle</text> } else { <b>@k.Baslik</b><small>@(k.Aktif ? "Açık" : "Kapalı")@(k.SonGun != "" ? ", son gün " + DateOnly.Parse(k.SonGun).ToString("d MMMM yyyy", Bicim.Tr) : "")</small> }</summary>
+    <form method="post" enctype="multipart/form-data" class="form"><input type="hidden" name="Id" value="@k.Id"><label>Başlık<input name="Baslik" value="@k.Baslik" maxlength="80" required></label><label>Metin<input name="Metin" value="@k.Metin" maxlength="200"></label><div class="yan"><label>Düğme yazısı<input name="Dugme" value="@k.Dugme" maxlength="30"></label><label>Açılacak sayfa <small>örnek: /kategori/ip-kamera</small><input name="Baglanti" value="@k.Baglanti" required></label></div>
+    <div class="yan"><label>İlk gün <small>yoksa boş</small><input type="date" name="IlkGun" value="@k.IlkGun"></label><label>Son gün <small>yoksa boş</small><input type="date" name="SonGun" value="@k.SonGun"></label><label>Sıra<input type="number" name="Sira" value="@k.Sira"></label></div>
+    @if (k.Gorsel.Length > 0) { <img class="onizleme" src="/g/@k.Gorsel" alt=""><label class="onay"><input type="checkbox" name="gorselSil" value="true">Görseli kaldır</label> }<label>Görsel <small>yatay, en az 1200 piksel; yazı görselin üstüne gelir</small><input type="file" name="dosya" accept="image/jpeg,image/png,image/webp" data-kucult></label><label class="onay"><input type="checkbox" name="Aktif" value="true" checked="@k.Aktif">Ana sayfada görünsün</label>
+    <p class="dugmeler"><button class="dugme">Kaydet</button>@if (k.Id > 0) { <button class="dugme tehlike" asp-page-handler="Sil" asp-route-id="@k.Id" formnovalidate>Sil</button> }</p></form></details>
+}

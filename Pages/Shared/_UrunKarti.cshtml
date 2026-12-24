@@ -2,14 +2,18 @@
 <article class="urun">
     <a class="gorsel" href="/urun/@Model.Slug" tabindex="-1" aria-hidden="true">
         @if (Model.Kapak is { } g) { <img src="/g/@g" alt="" loading="lazy"> } else { <partial name="_Simge" model="Model.Ikon" /> }
-        @if (Model.Ornek) { <span class="rozet">Örnek</span> } else if (Model.Indirimli) { <span class="rozet indirim">İndirim</span> }
+        @if (Model.Ornek) { <span class="rozet">Örnek</span> } else if (Model.Indirimli) { <span class="rozet indirim">%@((Model.EskiFiyat!.Value - Model.Fiyat) * 100 / Model.EskiFiyat.Value) indirim</span> } else if (Model.Stok <= 0 && !Model.FiyatSor) { <span class="rozet">Stok sorunuz</span> }
     </a>
-    <h3><a href="/urun/@Model.Slug">@Model.Ad</a></h3>
-    <p class="kisa">@(Model.Marka.Length > 0 ? Model.Marka : Model.KisaAciklama)</p>
-    <p class="fiyat">@if (Model.Indirimli) { <s>@Bicim.Tl(Model.EskiFiyat!.Value)</s> } <strong>@Bicim.Tl(Model.Fiyat)</strong></p>
-    @if (Model.Alinabilir)
-    {
-        <form method="post" action="/sepet?handler=Ekle"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="adet" value="1">@Html.AntiForgeryToken()<button class="dugme ikincil">Sepete ekle</button></form>
-    }
-    else { <a class="dugme sessiz" href="/urun/@Model.Slug">@(Model.Stok > 0 ? "İncele" : "Stokta yok")</a> }
+    <div class="ic">
+        <p class="kisa">@(Model.Marka.Length > 0 ? Model.Marka : Model.KategoriAd)</p>
+        <h3><a href="/urun/@Model.Slug">@Model.Ad</a></h3>
+        <div class="altsatir">
+            <p class="fiyat">@if (Model.Indirimli) { <s>@Bicim.Tl(Model.EskiFiyat!.Value)</s> }@if (Model.FiyatSor) { <strong class="sor">Fiyat sorunuz</strong> } else { <strong>@Bicim.Tl(Model.Fiyat)</strong> }@if (!Model.FiyatSor && Model.Secenekler.Count > 1) { <small>başlayan fiyatlarla</small> }</p>
+            @if (Model.Alinabilir && Model.Secenekler.Count == 0)
+            {
+                <form method="post" action="/sepet?handler=Ekle"><input type="hidden" name="id" value="@Model.Id"><input type="hidden" name="adet" value="1">@Html.AntiForgeryToken()<button class="dugme" aria-label="@Model.Ad sepete ekle">@Ikon.Al("sepet")<span>Sepete ekle</span></button></form>
+            }
+            else { <a class="dugme sessiz" href="/urun/@Model.Slug" aria-label="@Model.Ad sayfasını açın"><span>@(Model.Secenekler.Count > 0 ? "Seçenekler" : "İncele")</span>@Ikon.Al("ok")</a> }
+        </div>
+    </div>
 </article>

@@ -1,0 +1,8 @@
+@page "/uyelik/sifre"
+@model UyeSifreModel
+@{ ViewData["Baslik"] = "Şifre yenile"; ViewData["Gizli"] = true; }
+<div class="kap bolum giris-kutu"><div class="kart-form"><h1>Şifrenizi yenileyin</h1><div asp-validation-summary="All" class="hatalar" role="alert"></div>
+@if (Model.KodGecerli) { <form method="post" class="form" asp-route-kod="@Model.Kod"><label>Yeni şifre <small>en az 10 karakter</small><input name="sifre" type="password" autocomplete="new-password" minlength="10" required></label><button class="dugme iri tam">Şifreyi kaydet</button></form> }
+else if (Model.Gonderildi) { <p>Bu adresle bir hesap varsa yenileme bağlantısı birkaç dakika içinde gelir. Gelmezse istenmeyen kutusuna bakın ya da <a href="/iletisim">bize ulaşın</a>.</p> }
+else { @if (Model.Kod is not null) { <p class="uyari">Bağlantının süresi dolmuş. Yeniden isteyin.</p> } <form method="post" asp-page-handler="Iste" asp-route-kod="" class="form"><label>E-posta<input name="eposta" type="email" autocomplete="email" required></label><button class="dugme iri tam">Bağlantı gönder</button></form> }
+</div></div>

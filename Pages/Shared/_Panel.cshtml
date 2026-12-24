@@ -1,6 +1,7 @@
 @inject SiparisDeposu Siparisler
 @{
     var a = AyarDeposu.Oku(); var girisli = User.Identity?.IsAuthenticated == true; var yol = Context.Request.Path.Value!.TrimEnd('/');
+    bool Izin(string bolum) => Roller.Izinli(User.Rol(), "/yonetim/" + bolum);
     var o = girisli ? Siparisler.Ozetle(a.AzStok) : null;
     string? Etkin(params string[] y) => y.Any(x => x == "/yonetim" ? yol == x : yol.StartsWith(x)) ? "page" : null;
 }
@@ -13,24 +14,36 @@
     <link rel="stylesheet" href="/tema.css?v=@(a.AnaRenk[1..])@(a.VurguRenk[1..])"><link rel="stylesheet" href="~/css/site.css" asp-append-version="true"><link rel="stylesheet" href="~/css/panel.css" asp-append-version="true">
     <script src="~/js/site.js" asp-append-version="true" defer></script>
 </head>
-<body class="panel">
+<body class="panel @(girisli ? "" : "girissiz")">
     @if (girisli)
     {
+        <header class="panel-ust"><button type="button" class="dugme sessiz" data-menu aria-label="Menüyü aç" aria-expanded="false">@Ikon.Al("menu")</button><a href="/yonetim">@a.SiteAdi</a><a href="/" aria-label="Siteyi görün">@Ikon.Al("goz")</a></header>
         <nav class="yan-menu" aria-label="Yönetim">
-            <a class="ad" href="/yonetim">@a.SiteAdi</a>
-            <a href="/yonetim" aria-current="@Etkin("/yonetim")">Özet</a>
-            <a href="/yonetim/siparisler" aria-current="@Etkin("/yonetim/siparis")">Siparişler @if (o!.OnayBekleyen > 0) { <b>@o!.OnayBekleyen</b> }</a>
-            <a href="/yonetim/talepler" aria-current="@Etkin("/yonetim/talepler")">Talepler @if (o!.YeniTalep > 0) { <b>@o!.YeniTalep</b> }</a>
-            <a href="/yonetim/urunler" aria-current="@Etkin("/yonetim/urun")">Ürünler</a>
-            <a href="/yonetim/kategoriler" aria-current="@Etkin("/yonetim/kategoriler")">Kategoriler</a>
-            <a href="/yonetim/bankalar" aria-current="@Etkin("/yonetim/bankalar")">Banka hesapları</a>
-            <a href="/yonetim/sayfalar" aria-current="@Etkin("/yonetim/sayfa")">Sayfalar</a>
-            <a href="/yonetim/ayarlar" aria-current="@Etkin("/yonetim/ayarlar")">Ayarlar</a>
-            <a href="/yonetim/hesap" aria-current="@Etkin("/yonetim/hesap")">Hesap</a>
-            <a href="/">Siteyi görün</a>
+            <a class="ad" href="/yonetim">@if (a.Logo.Length > 0) { <img src="/g/@a.Logo" alt="@a.SiteAdi"> } else { <img src="~/uygulama/logo.png" asp-append-version="true" alt="@a.SiteAdi" width="706" height="220"> }</a>
+            @if (Izin("")) { <a href="/yonetim" aria-current="@Etkin("/yonetim")">@Ikon.Al("grafik")<span>Özet</span></a> }
+            @if (Izin("siparisler")) { <p>İşler</p> }
+            @if (Izin("siparisler")) { <a href="/yonetim/siparisler" aria-current="@Etkin("/yonetim/siparis")">@Ikon.Al("sepet")<span>Siparişler</span> @if (o!.OnayBekleyen > 0) { <b>@o!.OnayBekleyen</b> }</a> }
+            @if (Izin("talepler")) { <a href="/yonetim/talepler" aria-current="@Etkin("/yonetim/talepler")">@Ikon.Al("kesif")<span>Talepler</span> @if (o!.YeniTalep > 0) { <b>@o!.YeniTalep</b> }</a> }
+            @if (Izin("takvim")) { <a href="/yonetim/takvim" aria-current="@Etkin("/yonetim/takvim")">@Ikon.Al("takvim")<span>Takvim</span></a> }
+            @if (Izin("teklifler")) { <a href="/yonetim/teklifler" aria-current="@Etkin("/yonetim/teklif")">@Ikon.Al("dosya")<span>Teklifler</span></a> }
+            @if (Izin("urunler")) { <p>Mağaza</p> }
+            @if (Izin("urunler")) { <a href="/yonetim/urunler" aria-current="@Etkin("/yonetim/urun", "/yonetim/excel")">@Ikon.Al("kutu")<span>Ürünler</span></a> }
+            @if (Izin("kategoriler")) { <a href="/yonetim/kategoriler" aria-current="@Etkin("/yonetim/kategoriler")">@Ikon.Al("klasor")<span>Kategoriler</span></a> }
+            @if (Izin("kuponlar")) { <a href="/yonetim/kuponlar" aria-current="@Etkin("/yonetim/kuponlar")">@Ikon.Al("kupon")<span>Kuponlar</span></a> }
+            @if (Izin("kampanyalar")) { <a href="/yonetim/kampanyalar" aria-current="@Etkin("/yonetim/kampanyalar")">@Ikon.Al("kampanya")<span>Kampanyalar</span></a> }
+            @if (Izin("yazilar")) { <p>İçerik</p> }
+            @if (Izin("yazilar")) { <a href="/yonetim/yazilar" aria-current="@Etkin("/yonetim/yazi")">@Ikon.Al("yazi")<span>Yazılar</span></a> }
+            @if (Izin("sayfalar")) { <a href="/yonetim/sayfalar" aria-current="@Etkin("/yonetim/sayfa")">@Ikon.Al("resim")<span>Sayfalar</span></a> }
+            <p>Yönetim</p>
+            @if (Izin("bankalar")) { <a href="/yonetim/bankalar" aria-current="@Etkin("/yonetim/bankalar")">@Ikon.Al("banka")<span>Banka hesapları</span></a> }
+            @if (Izin("ekip")) { <a href="/yonetim/ekip" aria-current="@Etkin("/yonetim/ekip")">@Ikon.Al("ekip")<span>Ekip</span></a> }
+            @if (Izin("ayarlar")) { <a href="/yonetim/ayarlar" aria-current="@Etkin("/yonetim/ayarlar")">@Ikon.Al("ayar")<span>Ayarlar</span></a> }
+            @if (Izin("hesap")) { <a href="/yonetim/hesap" aria-current="@Etkin("/yonetim/hesap")">@Ikon.Al("hesap")<span>Hesabım</span></a> }
+            <a href="/">@Ikon.Al("goz")<span>Siteyi görün</span></a>
         </nav>
     }
     <main class="govde">
+        @if (!girisli) { <img class="giris-logo" src="~/uygulama/logo.png" asp-append-version="true" alt="@a.SiteAdi" width="706" height="220"> }
         <h1>@ViewData["Baslik"]</h1>
         @if (TempData["Mesaj"] is string m) { <p class="bilgi" role="status">@m</p> } @if (TempData["Hata"] is string h) { <p class="uyari" role="alert">@h</p> }
         @RenderBody()

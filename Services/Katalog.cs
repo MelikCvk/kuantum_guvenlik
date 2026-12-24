@@ -11,10 +11,11 @@ public sealed class Katalog(Veritabani db)
 {
     private const string Sec = "SELECT u.*, k.Ad KategoriAd, k.Slug KategoriSlug, k.Ikon FROM Urun u JOIN Kategori k ON k.Id = u.KategoriId ";
 
+    /// <param name="hepsi">false ise yalnızca sitede görünenler: açık ve içinde yayında ürün olan kategoriler.</param>
     public List<Kategori> Kategoriler(bool hepsi = false)
     {
         using var b = db.Ac();
-        return b.Query<Kategori>("SELECT k.*, (SELECT COUNT(*) FROM Urun u WHERE u.KategoriId = k.Id AND (u.Aktif = 1 OR @hepsi)) UrunSayisi FROM Kategori k WHERE k.Aktif = 1 OR @hepsi ORDER BY k.Sira, k.Id", new { hepsi }).ToList();
+        return b.Query<Kategori>("SELECT k.*, (SELECT COUNT(*) FROM Urun u WHERE u.KategoriId = k.Id AND (u.Aktif = 1 OR @hepsi)) UrunSayisi FROM Kategori k WHERE @hepsi OR k.Aktif = 1 AND EXISTS(SELECT 1 FROM Urun u WHERE u.KategoriId = k.Id AND u.Aktif = 1) ORDER BY k.Sira, k.Id", new { hepsi }).ToList();
     }
 
     public (List<Urun> Urunler, int Toplam) Listele(UrunSuzgeci s)
@@ -26,16 +27,17 @@ public sealed class Katalog(Veritabani db)
         { w += $" AND instr(u.Arama, @a{i}) > 0"; p.Add("a" + i++, kelime); }
         if (!string.IsNullOrEmpty(s.Kategori)) { w += " AND k.Slug = @k"; p.Add("k", s.Kategori); }
         if (!string.IsNullOrEmpty(s.Marka)) { w += " AND u.Marka = @m"; p.Add("m", s.Marka); }
+        if (s.EnAz is not null || s.EnCok is not null) w += " AND u.FiyatSor = 0";
         if (s.EnAz is { } a) { w += " AND u.Fiyat >= @ea"; p.Add("ea", a); }
         if (s.EnCok is { } c) { w += " AND u.Fiyat <= @ec"; p.Add("ec", c); }
         if (s.Stokta) w += " AND u.Stok > 0";
-        if (s.Indirimli) w += " AND u.EskiFiyat > u.Fiyat";
+        if (s.Indirimli) w += " AND u.FiyatSor = 0 AND u.EskiFiyat > u.Fiyat";
         if (s.OneCikan) w += " AND u.OneCikan = 1";
-        var sira = s.Sirala switch { "ucuz" => "u.Fiyat, u.Id", "pahali" => "u.Fiyat DESC, u.Id", "yeni" => "u.Id DESC", _ => "(u.Stok > 0) DESC, u.OneCikan DESC, u.Id DESC" };
+        var sira = s.Sirala switch { "ucuz" => "u.FiyatSor, u.Fiyat, u.Id", "pahali" => "u.FiyatSor, u.Fiyat DESC, u.Id", "yeni" => "u.Id DESC", _ => "(u.Stok > 0) DESC, u.OneCikan DESC, u.FiyatSor, u.Id DESC" };
         p.Add("adet", s.Adet); p.Add("atla", (long)(Math.Clamp(s.Sayfa, 1, 10_000) - 1) * s.Adet);
         using var b = db.Ac();
         var toplam = b.ExecuteScalar<int>("SELECT COUNT(*) FROM Urun u JOIN Kategori k ON k.Id = u.KategoriId " + w, p);
-        return (b.Query<Urun>($"{Sec}{w} ORDER BY {sira} LIMIT @adet OFFSET @atla", p).ToList(), toplam);
+        return (Secenekli(b, null, b.Query<Urun>($"{Sec}{w} ORDER BY {sira} LIMIT @adet OFFSET @atla", p).ToList()), toplam);
     }
 
     public List<string> Markalar(string? kategori = null)
@@ -44,22 +46,29 @@ public sealed class Katalog(Veritabani db)
         return b.Query<string>("SELECT DISTINCT u.Marka FROM Urun u JOIN Kategori k ON k.Id = u.KategoriId WHERE u.Aktif = 1 AND k.Aktif = 1 AND u.Marka <> '' AND (@kategori IS NULL OR k.Slug = @kategori) ORDER BY 1", new { kategori }).ToList();
     }
 
-    public Urun? Slugla(string slug) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.Slug = @slug AND u.Aktif = 1 AND k.Aktif = 1", new { slug }); }
-    public Urun? Bul(long id) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.Id = @id", new { id }); }
+    public Urun? Slugla(string slug) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.Slug = @slug AND u.Aktif = 1 AND k.Aktif = 1", new { slug }) is { } u ? Secenekli(b, null, [u])[0] : null; }
+    public Urun? Bul(long id) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.Id = @id", new { id }) is { } u ? Secenekli(b, null, [u])[0] : null; }
+
+    private static List<Urun> Secenekli(SqliteConnection b, SqliteTransaction? t, List<Urun> l)
+    {
+        var s = b.Query<Secenek>("SELECT * FROM Secenek WHERE UrunId IN @idler ORDER BY Sira, Id", new { idler = l.Select(u => u.Id) }, t).ToLookup(x => x.UrunId);
+        foreach (var u in l) u.Secenekler = s[u.Id].ToList();
+        return l;
+    }
 
     /// <summary>Sepetteki ürünler; yayından kalkanlar gelmez.</summary>
     public Dictionary<long, Urun> Bul(IEnumerable<long> idler, SqliteConnection? acik = null, SqliteTransaction? t = null)
     {
         var b = acik ?? db.Ac();
-        try { return b.Query<Urun>(Sec + "WHERE u.Id IN @idler AND u.Aktif = 1 AND k.Aktif = 1", new { idler }, t).ToDictionary(u => u.Id); }
+        try { return Secenekli(b, t, b.Query<Urun>(Sec + "WHERE u.Id IN @idler AND u.Aktif = 1 AND k.Aktif = 1", new { idler }, t).ToList()).ToDictionary(u => u.Id); }
         finally { if (acik is null) b.Dispose(); }
     }
 
-    public List<Urun> PanelListesi(string? ara, long? kategori, bool azalan, int azStok)
+    public List<Urun> PanelListesi(string? ara, long? kategori, bool azalan, int azStok, int azami = 500)
     {
         using var b = db.Ac();
-        return b.Query<Urun>(Sec + "WHERE (@ara = '' OR instr(u.Arama, @ara) > 0) AND (@kategori IS NULL OR u.KategoriId = @kategori) AND (NOT @azalan OR (u.Stok <= @azStok AND u.Ornek = 0)) ORDER BY u.Id DESC LIMIT 500",
-            new { ara = Bicim.Sade(ara ?? "").Trim(), kategori, azalan, azStok }).ToList();
+        return b.Query<Urun>(Sec + "WHERE (@ara = '' OR instr(u.Arama, @ara) > 0) AND (@kategori IS NULL OR u.KategoriId = @kategori) AND (NOT @azalan OR (u.Stok <= @azStok AND u.Ornek = 0)) ORDER BY u.Id DESC LIMIT @azami",
+            new { ara = Bicim.Sade(ara ?? "").Trim(), kategori, azalan, azStok, azami }).ToList();
     }
 
     /// <summary>
@@ -69,37 +78,107 @@ public sealed class Katalog(Veritabani db)
     {
         using var b = db.Ac();
         using var t = b.BeginTransaction();
+        Kaydet(b, t, u, eskiStok);
+        t.Commit();
+        return u.Id;
+    }
+
+    /// <summary>Ya hepsi kaydedilir ya hiçbiri.</summary>
+    /// <param name="isaret">Verilirse aynı işlemde Ayar tablosuna yazılır (bir kez çalışan aktarımlar için).</param>
+    public void HepsiniKaydet(IEnumerable<(Urun U, int EskiStok)> liste, string? isaret = null)
+    {
+        using var b = db.Ac();
+        using var t = b.BeginTransaction();
+        foreach (var (u, eski) in liste) Kaydet(b, t, u, eski);
+        if (isaret is not null) b.Execute("INSERT INTO Ayar VALUES(@isaret, '1')", new { isaret }, t);
+        t.Commit();
+    }
+
+    private static void Kaydet(SqliteConnection b, SqliteTransaction t, Urun u, int eskiStok)
+    {
         u.Slug = BosSlug(b, t, "Urun", Bicim.Slug(u.Slug.Length > 0 ? u.Slug : u.Ad), u.Id);
         var arama = Bicim.Sade($"{u.Ad} {u.Marka} {u.StokKodu}");
         var p = new DynamicParameters(u);
         p.Add("arama", arama); p.Add("fark", u.Stok - eskiStok);
         if (u.Id == 0)
             u.Id = b.ExecuteScalar<long>("""
-                INSERT INTO Urun(KategoriId, Ad, Slug, Marka, StokKodu, KisaAciklama, Aciklama, Ozellikler, Fiyat, EskiFiyat, KdvOrani, MontajFiyat, Stok, Gorseller, OneCikan, Aktif, Ornek, Arama)
-                VALUES(@KategoriId, @Ad, @Slug, @Marka, @StokKodu, @KisaAciklama, @Aciklama, @Ozellikler, @Fiyat, @EskiFiyat, @KdvOrani, @MontajFiyat, @Stok, @Gorseller, @OneCikan, @Aktif, @Ornek, @arama) RETURNING Id
+                INSERT INTO Urun(KategoriId, Ad, Slug, Marka, StokKodu, KisaAciklama, Aciklama, Ozellikler, Fiyat, DolarFiyat, FiyatSor, EskiFiyat, KdvOrani, MontajFiyat, Stok, Gorseller, OneCikan, Aktif, Ornek, Arama)
+                VALUES(@KategoriId, @Ad, @Slug, @Marka, @StokKodu, @KisaAciklama, @Aciklama, @Ozellikler, @Fiyat, @DolarFiyat, @FiyatSor, @EskiFiyat, @KdvOrani, @MontajFiyat, @Stok, @Gorseller, @OneCikan, @Aktif, @Ornek, @arama) RETURNING Id
                 """, p, t);
         else
             b.Execute("""
-                UPDATE Urun SET KategoriId=@KategoriId, Ad=@Ad, Slug=@Slug, Marka=@Marka, StokKodu=@StokKodu, KisaAciklama=@KisaAciklama, Aciklama=@Aciklama, Ozellikler=@Ozellikler, Fiyat=@Fiyat,
+                UPDATE Urun SET KategoriId=@KategoriId, Ad=@Ad, Slug=@Slug, Marka=@Marka, StokKodu=@StokKodu, KisaAciklama=@KisaAciklama, Aciklama=@Aciklama, Ozellikler=@Ozellikler, Fiyat=@Fiyat, DolarFiyat=@DolarFiyat, FiyatSor=@FiyatSor,
                 EskiFiyat=@EskiFiyat, KdvOrani=@KdvOrani, MontajFiyat=@MontajFiyat, Stok=MAX(0, Stok+@fark), Gorseller=@Gorseller, OneCikan=@OneCikan, Aktif=@Aktif, Ornek=@Ornek, Arama=@arama WHERE Id=@Id
                 """, p, t);
-        t.Commit();
-        return u.Id;
+        SecenekToplami(b, t, u.Id);
     }
+
+    /// <summary>
+    /// Ürünün seçeneklerini verilen listeyle eşitler (Id 0 = yeni, listede olmayan silinir). Stok, ürünle aynı nedenle fark olarak işlenir.
+    /// </summary>
+    public void SecenekleriKaydet(long urunId, IReadOnlyList<(Secenek S, int EskiStok)> liste)
+    {
+        using var b = db.Ac();
+        using var t = b.BeginTransaction();
+        b.Execute("DELETE FROM Secenek WHERE UrunId = @urunId AND Id NOT IN @kalan", new { urunId, kalan = liste.Select(x => x.S.Id) }, t);
+        foreach (var ((s, eski), sira) in liste.Select((x, i) => (x, i)))
+            b.Execute(s.Id == 0 ? "INSERT INTO Secenek(UrunId, Ad, Fiyat, Stok, Sira) VALUES(@urunId, @Ad, @Fiyat, @Stok, @sira)"
+                : "UPDATE Secenek SET Ad = @Ad, Fiyat = @Fiyat, Stok = MAX(0, Stok + @fark), Sira = @sira WHERE Id = @Id AND UrunId = @urunId",
+                new { urunId, s.Id, s.Ad, s.Fiyat, s.Stok, sira, fark = s.Stok - eski }, t);
+        SecenekToplami(b, t, urunId);
+        t.Commit();
+    }
+
+    /// <summary>Seçenekli üründe ürün fiyatı ve stoğu seçeneklerden türetilir; seçeneksiz ürüne dokunmaz.</summary>
+    internal static void SecenekToplami(SqliteConnection b, SqliteTransaction t, long urunId) =>
+        b.Execute("UPDATE Urun SET Stok = (SELECT SUM(Stok) FROM Secenek WHERE UrunId = @urunId), Fiyat = (SELECT MIN(Fiyat) FROM Secenek WHERE UrunId = @urunId) WHERE Id = @urunId AND EXISTS(SELECT 1 FROM Secenek WHERE UrunId = @urunId)", new { urunId }, t);
+
+    public Urun? KoduIle(string kod) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.StokKodu = @kod ORDER BY u.Id", new { kod }) is { } u ? Secenekli(b, null, [u])[0] : null; }
+    public Urun? AdiIle(string ad) { using var b = db.Ac(); return b.QueryFirstOrDefault<Urun>(Sec + "WHERE u.Ad = @ad ORDER BY u.Id", new { ad }) is { } u ? Secenekli(b, null, [u])[0] : null; }
 
     public void Sil(long id) { using var b = db.Ac(); b.Execute("DELETE FROM Urun WHERE Id = @id", new { id }); }
     public int OrnekleriSil() { using var b = db.Ac(); return b.Execute("DELETE FROM Urun WHERE Ornek = 1"); }
 
     /// <summary>Seçilen ürünlere yüzde zam/indirim; tam liraya yuvarlar. Eski fiyat alanına dokunmaz.</summary>
-    public int TopluFiyat(long? kategori, string? marka, decimal yuzde)
+    public int TopluFiyat(long? kategori, string? marka, decimal yuzde, SiteAyari ayar)
     {
         using var b = db.Ac();
         using var t = b.BeginTransaction();
-        var liste = b.Query<(long Id, long Fiyat)>("SELECT Id, Fiyat FROM Urun WHERE Ornek = 0 AND (@kategori IS NULL OR KategoriId = @kategori) AND (@marka = '' OR Marka = @marka)", new { kategori, marka = marka ?? "" }, t).ToList();
-        foreach (var (id, fiyat) in liste)
-            b.Execute("UPDATE Urun SET Fiyat = @f WHERE Id = @id", new { id, f = Math.Max(100, (long)Math.Round(fiyat * (100 + yuzde) / 10000m, MidpointRounding.AwayFromZero) * 100) }, t);
+        var liste = b.Query<(long Id, long Fiyat, long? Dolar, int Kdv)>("SELECT Id, Fiyat, DolarFiyat, KdvOrani FROM Urun WHERE Ornek = 0 AND FiyatSor = 0 AND (@kategori IS NULL OR KategoriId = @kategori) AND (@marka = '' OR Marka = @marka)", new { kategori, marka = marka ?? "" }, t).ToList();
+        long Yeni(long f) => Math.Max(100, (long)Math.Round(f * (100 + yuzde) / 10000m, MidpointRounding.AwayFromZero) * 100);
+        foreach (var (id, fiyat, dolar, kdv) in liste)
+        {
+            // Dolar fiyatlı üründe liste fiyatı değişir; yoksa sonraki kur güncellemesi zammı silerdi
+            var yd = dolar is { } d ? Math.Max(1, (long)Math.Round(d * (100 + yuzde) / 100, MidpointRounding.AwayFromZero)) : (long?)null;
+            b.Execute("UPDATE Urun SET Fiyat = @f, DolarFiyat = @yd WHERE Id = @id", new { id, yd, f = yd is { } y ? TlFiyat(y, kdv, ayar) : Yeni(fiyat) }, t);
+            foreach (var (sid, sf) in b.Query<(long, long)>("SELECT Id, Fiyat FROM Secenek WHERE UrunId = @id", new { id }, t).ToList())
+                b.Execute("UPDATE Secenek SET Fiyat = @f WHERE Id = @sid", new { sid, f = Yeni(sf) }, t);
+            SecenekToplami(b, t, id);
+        }
         t.Commit();
         return liste.Count;
+    }
+
+    /// <summary>KDV hariç dolar liste fiyatından (sent) KDV dahil satış fiyatı (kuruş): kur, kâr oranı ve KDV uygulanır, tam liraya yuvarlanır.</summary>
+    public static long TlFiyat(long sent, int kdv, SiteAyari a) =>
+        Math.Max(100, (long)Math.Round(sent / 100m * (a.DolarKuru / 100m) * (100 + a.KarOrani) / 100m * (100 + kdv) / 100m, MidpointRounding.AwayFromZero) * 100);
+
+    /// <summary>Kur ya da kâr oranı değişince dolar fiyatlı ürünlerin TL fiyatını yeniden hesaplar.</summary>
+    public int KuruUygula(SiteAyari a)
+    {
+        using var b = db.Ac();
+        using var t = b.BeginTransaction();
+        var l = b.Query<(long Id, long Dolar, int Kdv)>("SELECT Id, DolarFiyat, KdvOrani FROM Urun WHERE DolarFiyat IS NOT NULL", transaction: t).ToList();
+        foreach (var (id, dolar, kdv) in l) b.Execute("UPDATE Urun SET Fiyat = @f WHERE Id = @id", new { id, f = TlFiyat(dolar, kdv, a) }, t);
+        t.Commit();
+        return l.Count;
+    }
+
+    /// <summary>Seçeneksiz ürünlerin stoğunu verilen sayıya eşitler.</summary>
+    public int TopluStok(long? kategori, string? marka, int stok)
+    {
+        using var b = db.Ac();
+        return b.Execute("UPDATE Urun SET Stok = @stok WHERE Ornek = 0 AND (@kategori IS NULL OR KategoriId = @kategori) AND (@marka = '' OR Marka = @marka) AND NOT EXISTS(SELECT 1 FROM Secenek WHERE UrunId = Urun.Id)", new { kategori, marka = marka ?? "", stok });
     }
 
     public void KategoriKaydet(Kategori k)
@@ -115,7 +194,7 @@ public sealed class Katalog(Veritabani db)
     /// <summary>İçinde ürün olan kategori silinmez.</summary>
     public bool KategoriSil(long id) { using var b = db.Ac(); return b.Execute("DELETE FROM Kategori WHERE Id = @id AND NOT EXISTS(SELECT 1 FROM Urun WHERE KategoriId = @id)", new { id }) > 0; }
 
-    private static string BosSlug(SqliteConnection b, SqliteTransaction t, string tablo, string taban, long id)
+    internal static string BosSlug(SqliteConnection b, SqliteTransaction t, string tablo, string taban, long id)
     {
         for (var i = 1; ; i++)
         {

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Guvenlik.Pages;
 
-public sealed class HizmetModel(TalepDeposu talepler, DosyaDeposu dosyalar, FormSiniri sinir, Postaci posta, AyarDeposu ayarlar) : PageModel
+public sealed class HizmetModel(TalepDeposu talepler, DosyaDeposu dosyalar, FormSiniri sinir, Postaci posta, Bildirici bildirici, AyarDeposu ayarlar) : PageModel
 {
     public sealed class Form
     {
@@ -23,7 +23,11 @@ public sealed class HizmetModel(TalepDeposu talepler, DosyaDeposu dosyalar, Form
     [BindProperty] public Form F { get; set; } = new();
     public string? TalepNo { get; private set; }
 
-    public void OnGet() => TalepNo = TempData["TalepNo"] as string;
+    public async Task OnGetAsync()
+    {
+        TalepNo = TempData["TalepNo"] as string;
+        if (await HttpContext.Musteri() is { } m) (F.AdSoyad, F.Telefon, F.Il, F.Ilce, F.Adres) = (m.AdSoyad, m.Telefon, m.Il, m.Ilce, m.Adres);
+    }
 
     public async Task<IActionResult> OnPostAsync(IFormFile? foto)
     {
@@ -41,6 +45,7 @@ public sealed class HizmetModel(TalepDeposu talepler, DosyaDeposu dosyalar, Form
         var t = new Talep { Tur = F.Tur, AdSoyad = F.AdSoyad.Trim(), Telefon = tel!, Il = F.Il.Trim(), Ilce = F.Ilce.Trim(), Adres = F.Adres.Trim(), TercihTarihi = DateOnly.TryParseExact(F.TercihTarihi, "yyyy-MM-dd", out _) ? F.TercihTarihi : "", Mesaj = F.Mesaj.Trim(), Foto = ad };
         TempData["TalepNo"] = talepler.Ekle(t);
         posta.Yoneticiye($"Yeni talep: {Talep.Turler[t.Tur]}, {t.Ilce}", $"{t.AdSoyad}, {t.Telefon}\n{t.Ilce}/{t.Il} {t.Adres}\n\n{t.Mesaj}\n\n{Adres.Kok(HttpContext, ayarlar.Oku())}/yonetim/talepler");
+        bildirici.Panele("Yeni talep", $"{Talep.Turler[t.Tur]}: {t.AdSoyad}, {t.Ilce}", "/yonetim/talepler?durum=yeni");
         return RedirectToPage();
     }
 }

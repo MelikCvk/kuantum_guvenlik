@@ -1,6 +1,7 @@
 @page "/iletisim"
 @{ ViewData["Baslik"] = "İletişim"; ViewData["Kanonik"] = "/iletisim"; var a = AyarDeposu.Oku(); }
 <div class="kap bolum dar"><h1>İletişim</h1>
+    <div class="hizli">@if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")<b>Arayın</b>@a.Telefon</a> } @if (a.WhatsAppBaglantisi("Merhaba, bilgi almak istiyorum.") is { } hw) { <a href="@hw" rel="noopener">@Ikon.Al("sohbet")<b>WhatsApp</b>@a.WhatsApp</a> } <a href="/hizmet-talebi">@Ikon.Al("kesif")<b>Keşif isteyin</b>Sizi arayalım</a></div>
     <table class="ozellik">
         @if (a.Telefon.Length > 0) { <tr><th scope="row">Telefon</th><td><a href="tel:@a.Telefon.Replace(" ", "")">@a.Telefon</a></td></tr> }
         @if (a.WhatsAppBaglantisi() is { } w) { <tr><th scope="row">WhatsApp</th><td><a href="@w" rel="noopener">@a.WhatsApp</a></td></tr> }

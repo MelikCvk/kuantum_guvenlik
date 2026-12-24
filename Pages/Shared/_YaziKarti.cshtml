@@ -1,0 +1,2 @@
+@model Yazi
+<article class="yazi-karti"><a class="gorsel" href="/rehber/@Model.Slug" tabindex="-1" aria-hidden="true">@if (Model.Kapak.Length > 0) { <img class="dolu" src="/g/@Model.Kapak" alt="" loading="lazy"> } else { <partial name="_Simge" model="Model.Cizim" /> }</a><h3><a href="/rehber/@Model.Slug">@Model.Baslik</a></h3><p>@Model.Ozet</p></article>

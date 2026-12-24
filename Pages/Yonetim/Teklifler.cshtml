@@ -1,0 +1,6 @@
+@page
+@inject TeklifDeposu Teklifler
+@{ ViewData["Baslik"] = "Teklifler"; var l = Teklifler.Liste(); }
+<p class="dugmeler"><a class="dugme" href="/yonetim/teklif">@Ikon.Al("arti")Yeni teklif</a></p>
+@if (l.Count == 0) { <div class="bos"><p>Henüz teklif yok. Bir talebin içinden de teklif hazırlayabilirsiniz.</p></div> }
+<ul class="liste">@foreach (var t in l) { <li><a href="/yonetim/teklif/@t.Id"><span><b>@t.AdSoyad</b><small>@t.No, @Saat.Yaz(t.Olusturma)</small></span><span class="sag"><b>@Bicim.Tl(t.Toplam)</b><span class="durum @Teklif.Renk(t.Durum)">@(t.Durum == "gonderildi" && Teklifler.SuresiGecti(t) ? "Süresi doldu" : Teklif.Adlar[t.Durum])</span></span></a></li> }</ul>

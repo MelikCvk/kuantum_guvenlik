@@ -1,0 +1,20 @@
+@page "/teklif/{no}"
+@model TeklifModel
+@{ var t = Model.T; ViewData["Baslik"] = "Teklif " + t.No; ViewData["Gizli"] = true; var a = AyarDeposu.Oku(); }
+<div class="kap bolum">
+    <h1>@t.Baslik</h1><p><span class="durum @Teklif.Renk(t.Durum)">@Teklif.Adlar[t.Durum]</span> <span class="soluk">@t.No, @t.AdSoyad</span></p>
+    @if (TempData["Mesaj"] is string m) { <p class="uyari" role="alert">@m</p> }
+    <div class="ikili"><div>
+        <ul class="kalemler iri">@foreach (var k in t.KalemListesi) { <li><span>@k.Adet × @k.Ad<small>Birim @Bicim.Tl(k.Fiyat)</small></span><span>@Bicim.Tl(k.Fiyat * k.Adet)</span></li> }</ul>
+        @if (t.Notlar.Trim().Length > 0) { <section class="yazi"><h2>Notlar</h2>@Html.Raw(Bicim.Html(t.Notlar))</section> }
+        @if (t.Durum == "kabul") { <section class="havale"><h2>Teşekkürler, teklifi onayladınız</h2><p>Sizi arayıp kurulum gününü belirleyeceğiz.@(Model.Bankalar.Count > 0 ? " Ödemeyi aşağıdaki hesaba yapabilirsiniz." : "")</p>
+            <dl class="kopyala"><div><dt>Tutar</dt><dd>@Bicim.Tl(t.Toplam)</dd><button type="button" class="dugme sessiz" data-kopyala="@Bicim.Kutu(t.Toplam)">Kopyala</button></div><div><dt>Açıklama</dt><dd>@t.No</dd><button type="button" class="dugme sessiz" data-kopyala="@t.No">Kopyala</button></div>@foreach (var b in Model.Bankalar) { <div class="iban"><dt>@b.BankaAdi, @b.Sahip</dt><dd>@Bicim.IbanYaz(b.Iban)</dd><button type="button" class="dugme sessiz" data-kopyala="@b.Iban">Kopyala</button></div> }</dl></section> }
+    </div>
+    <aside class="ozet"><h2>Özet</h2><dl class="tutar">@if (t.Iskonto > 0) { <div><dt>Ara toplam</dt><dd>@Bicim.Tl(t.Toplam + t.Iskonto)</dd></div><div class="eksi"><dt>İskonto</dt><dd>-@Bicim.Tl(t.Iskonto)</dd></div> }<div class="toplam"><dt>Toplam <small>KDV dahil</small></dt><dd>@Bicim.Tl(t.Toplam)</dd></div></dl>
+        @if (DateOnly.TryParse(t.SonGun, out var son)) { <p class="soluk">Geçerlilik: @son.ToString("d MMMM yyyy", Bicim.Tr)</p> }
+        @if (t.Durum == "gonderildi" && Model.SuresiGecti) { <p class="uyari">Bu teklifin süresi doldu. Güncel fiyat için bize yazın.</p> }
+        else if (t.Durum == "gonderildi") { <form method="post" asp-route-no="@t.No" asp-route-a="@t.Anahtar" data-tek><input type="hidden" name="gorulen" value="@t.Toplam"><input type="hidden" name="kabul" value="true"><button class="dugme iri tam">Teklifi onayla</button></form><form method="post" asp-route-no="@t.No" asp-route-a="@t.Anahtar" data-sor="Teklif reddedilsin mi?"><input type="hidden" name="gorulen" value="@t.Toplam"><input type="hidden" name="kabul" value="false"><button class="dugme sessiz tam">Reddet</button></form> }
+        <p><a class="dugme cizgili tam" href="/teklif/@t.No/pdf?a=@t.Anahtar">@Ikon.Al("indir")PDF indir</a></p>
+        @if (a.WhatsAppBaglantisi($"Merhaba, {t.No} numaralı teklif hakkında yazıyorum.") is { } wa) { <p><a class="dugme cizgili tam" href="@wa" rel="noopener">@Ikon.Al("sohbet")WhatsApp’tan sorun</a></p> }
+    </aside></div>
+</div>

@@ -1,0 +1,20 @@
+@page
+@model TakvimModel
+@{ ViewData["Baslik"] = Model.Teknisyen ? "İşleriniz" : "Montaj ve servis takvimi"; string G(DateTime d) => d.ToString("yyyy-MM-dd"); }
+<nav class="hafta" aria-label="Hafta"><a class="dugme cizgili" href="?gun=@G(Model.Bas.AddDays(-7))">Önceki</a><b>@Model.Bas.ToString("d MMMM", Bicim.Tr) – @Model.Bas.AddDays(6).ToString("d MMMM yyyy", Bicim.Tr)</b><a class="dugme cizgili" href="?gun=@G(Model.Bas.AddDays(7))">Sonraki</a>@if (Model.Bugun < Model.Bas || Model.Bugun >= Model.Bas.AddDays(7)) { <a href="/yonetim/takvim">Bu haftaya dön</a> }</nav>
+<div class="gunler">@for (var i = 0; i < 7; i++)
+{
+    var g = Model.Bas.AddDays(i); var isler = Model.Isler.Where(x => x.Zaman.Date == g).ToList();
+    <section class="@(g == Model.Bugun ? "bugun" : "") @(isler.Count == 0 ? "bosgun" : "")"><h2>@g.ToString("dddd", Bicim.Tr) <small>@g.ToString("d MMMM", Bicim.Tr)</small></h2>
+    @if (isler.Count == 0) { <p class="soluk">İş yok</p> }
+    @foreach (var x in isler)
+    {
+        var p = x.Aciklama.Split('|', 2);
+        <details class="is @(x.Durum == "tamamlandi" ? "bitti" : "")"><summary><b>@x.Zaman.ToString("HH:mm")</b> @x.AdSoyad<small>@(p[0] == "siparis" ? "Sipariş montajı" : Talep.Turler.GetValueOrDefault(p[0]))@(x.TeknisyenId is { } t && Model.Ekip.TryGetValue(t, out var tek) ? ", " + tek : Model.Teknisyen ? "" : ", kişi seçilmedi")</small></summary>
+            <p class="cokluk">@p[1]</p><p><a href="tel:@x.Telefon">@Ikon.Al("telefon")@x.Telefon</a><br><a href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(x.Adres)" rel="noopener">@Ikon.Al("konum")@x.Adres.Trim()</a></p>
+            @if (x.Foto is { } f) { <a href="/yonetim/dosya/@f" target="_blank"><img class="dekont" src="/yonetim/dosya/@f" alt="Müşterinin eklediği fotoğraf" loading="lazy"></a> }
+            @if (x.IcNot.Length > 0) { <p class="cokluk soluk">@x.IcNot</p> }
+            <form method="post" class="form"><input type="hidden" name="tur" value="@x.Tur"><input type="hidden" name="id" value="@x.Id"><label>Not<textarea name="not" rows="2" maxlength="1000"></textarea></label><p class="dugmeler"><button class="dugme" name="bitti" value="true">İş bitti</button><button class="dugme cizgili">Yalnızca not ekle</button></p></form>
+            @if (!Model.Teknisyen) { <a href="@(x.Tur == "siparis" ? $"/yonetim/siparis/{x.Id}" : "/yonetim/talepler?durum=" + x.Durum)">@(x.Tur == "siparis" ? "Siparişi açın" : "Talebi açın")</a> }</details>
+    }</section>
+}</div>

@@ -1,0 +1,6 @@
+@page "/rehber"
+@inject YaziDeposu Yazilar
+@{ ViewData["Baslik"] = "Rehber"; ViewData["Kanonik"] = "/rehber"; ViewData["Aciklama"] = "Kamera seçimi, kayıt süresi ve kurulum hakkında kısa rehberler."; var l = Yazilar.Liste(); }
+<div class="kap bolum"><h1>Kamera rehberi</h1>
+@if (l.Count == 0) { <div class="bos"><p>Yazılarımız hazırlanıyor.</p><a class="dugme" href="/urunler">Ürünlere bakın</a></div> }
+<div class="yazilar">@foreach (var y in l) { <partial name="_YaziKarti" model="y" /> }</div></div>
