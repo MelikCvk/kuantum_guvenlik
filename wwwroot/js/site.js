@@ -82,6 +82,14 @@
     s.addEventListener("change", ayarla); ayarla();
   });
 
+  // Telefon tarayıcısındaki site menüsü: dışarı dokununca ya da Escape ile kapanır
+  const mm = $(".mobil-menu")[0];
+  if (mm) {
+    document.addEventListener("click", e => { if (!mm.contains(e.target)) mm.open = false; });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && mm.open) { mm.open = false; $("summary", mm)[0].focus(); } });
+    addEventListener("pageshow", () => mm.open = false);
+  }
+
   // Panel menüsü
   const md = $("[data-menu]")[0];
   if (md) {

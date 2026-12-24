@@ -46,10 +46,17 @@
                 <a class="orta" href="/uyelik" aria-current="@Etkin("/uyelik")">@Ikon.Al("hesap")<span>@(uye is null ? "Giriş yap" : "Hesabım")</span></a>
                 <a class="orta" href="/sepet" aria-current="@Etkin("/sepet")">@Ikon.Al("sepet")<span>Sepet</span> @if (adet > 0) { <b>@adet</b> }</a>
             </nav>
+            <details class="mobil-menu"><summary aria-label="Menü">@Ikon.Al("menu")</summary>
+                <nav aria-label="Site menüsü">
+                    <a class="tam" href="/hizmet-talebi">@Ikon.Al("kesif")Ücretsiz keşif isteyin</a>
+                    <a href="/urunler">Bütün ürünler</a>@foreach (var k in Katalog.Kategoriler()) { <a href="/kategori/@k.Slug">@k.Ad</a> }
+                    <a href="/siparis-takip">Sipariş takibi</a><a href="/uyelik">@(uye is null ? "Giriş yap" : "Hesabım")</a><a href="/rehber">Rehber</a><a href="/iletisim">İletişim</a>
+                    @if (a.Telefon.Length > 0) { <a class="tam" href="tel:@a.Telefon.Replace(" ", "")">@Ikon.Al("telefon")@a.Telefon</a> }
+                </nav></details>
         </div>
         <nav class="menu" aria-label="Ana menü"><div class="kap">
             <a href="/urunler" aria-current="@(yol == "/urunler" ? "page" : null)">Bütün ürünler</a>
-            @foreach (var k in Katalog.Kategoriler().Take(6)) { <a href="/kategori/@k.Slug" aria-current="@(yol == "/kategori/" + k.Slug ? "page" : null)">@k.Ad</a> }
+            <span class="sigan">@foreach (var k in Katalog.Kategoriler().Take(6)) { <a href="/kategori/@k.Slug" aria-current="@(yol == "/kategori/" + k.Slug ? "page" : null)">@k.Ad</a> }</span>
             <a href="/rehber" class="sonra" aria-current="@Etkin("/rehber")">Rehber</a><a href="/iletisim" aria-current="@Etkin("/iletisim")">İletişim</a>
             <a href="/hizmet-talebi" class="one" aria-current="@Etkin("/hizmet-talebi")">Ücretsiz keşif</a>
         </div></nav>
