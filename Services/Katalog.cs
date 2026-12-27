@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dapper;
 using Guvenlik.Models;
 using Microsoft.Data.Sqlite;
@@ -162,24 +163,70 @@ public sealed class Katalog(Veritabani db)
     public void Sil(long id) { using var b = db.Ac(); b.Execute("DELETE FROM Urun WHERE Id = @id", new { id }); }
     public int OrnekleriSil() { using var b = db.Ac(); return b.Execute("DELETE FROM Urun WHERE Ornek = 1"); }
 
-    /// <summary>Seçilen ürünlere yüzde zam/indirim; tam liraya yuvarlar. Eski fiyat alanına dokunmaz.</summary>
-    public int TopluFiyat(long? kategori, string? marka, decimal yuzde, SiteAyari ayar)
+    private static List<FiyatDegisimi> FiyatHesapla(SqliteConnection b, SqliteTransaction? t, long? kategori, string? marka, decimal yuzde, SiteAyari ayar)
+    {
+        long Yeni(long f) => Math.Max(100, (long)Math.Round(f * (100 + yuzde) / 10000m, MidpointRounding.AwayFromZero) * 100);
+        var secenekler = b.Query<(long UrunId, long Id, long Fiyat)>("SELECT UrunId, Id, Fiyat FROM Secenek", transaction: t).ToLookup(x => x.UrunId);
+        return b.Query<(long Id, string Ad, long Fiyat, long? Dolar, int Kdv)>("SELECT Id, Ad, Fiyat, DolarFiyat, KdvOrani FROM Urun WHERE Ornek = 0 AND FiyatSor = 0 AND (@kategori IS NULL OR KategoriId = @kategori) AND (@marka = '' OR Marka = @marka) ORDER BY Fiyat, Id", new { kategori, marka = marka ?? "" }, t)
+            .Select(u =>
+            {
+                // Dolar fiyatlı üründe liste fiyatı değişir; yoksa sonraki kur güncellemesi zammı silerdi
+                var yd = u.Dolar is { } d ? Math.Max(1, (long)Math.Round(d * (100 + yuzde) / 100, MidpointRounding.AwayFromZero)) : (long?)null;
+                var sec = secenekler[u.Id].Select(x => new SecenekDegisimi(x.Id, x.Fiyat, Yeni(x.Fiyat))).ToList();
+                return new FiyatDegisimi(u.Id, u.Ad, u.Fiyat, u.Dolar, sec.Count > 0 ? sec.Min(x => x.Yeni) : yd is { } y ? TlFiyat(y, u.Kdv, ayar) : Yeni(u.Fiyat), yd, sec);
+            }).ToList();
+    }
+
+    /// <summary>Toplu fiyat işleminin sonucu; hiçbir şey yazılmaz. Fiyata göre sıralı döner.</summary>
+    public List<FiyatDegisimi> TopluFiyatOnizle(long? kategori, string? marka, decimal yuzde, SiteAyari ayar) { using var b = db.Ac(); return FiyatHesapla(b, null, kategori, marka, yuzde, ayar); }
+
+    /// <summary>Seçilen ürünlere yüzde zam/indirim; tam liraya yuvarlar, geri alınabilsin diye eski fiyatları saklar. Eski fiyat alanına dokunmaz.</summary>
+    /// <param name="sonIslem">Önizleme açılırken son işlem numarası. Arada başka toplu işlem yapıldıysa (çift dokunma dahil) uygulanmaz ve -1 döner.</param>
+    public int TopluFiyat(long? kategori, string? marka, decimal yuzde, SiteAyari ayar, string kim = "", string ozet = "", long? sonIslem = null)
     {
         using var b = db.Ac();
         using var t = b.BeginTransaction();
-        var liste = b.Query<(long Id, long Fiyat, long? Dolar, int Kdv)>("SELECT Id, Fiyat, DolarFiyat, KdvOrani FROM Urun WHERE Ornek = 0 AND FiyatSor = 0 AND (@kategori IS NULL OR KategoriId = @kategori) AND (@marka = '' OR Marka = @marka)", new { kategori, marka = marka ?? "" }, t).ToList();
-        long Yeni(long f) => Math.Max(100, (long)Math.Round(f * (100 + yuzde) / 10000m, MidpointRounding.AwayFromZero) * 100);
-        foreach (var (id, fiyat, dolar, kdv) in liste)
+        if (sonIslem is not null && b.ExecuteScalar<long>("SELECT COALESCE(MAX(Id), 0) FROM TopluFiyat", transaction: t) != sonIslem) return -1;
+        var liste = FiyatHesapla(b, t, kategori, marka, yuzde, ayar);
+        if (liste.Count == 0) return 0;
+        foreach (var x in liste)
         {
-            // Dolar fiyatlı üründe liste fiyatı değişir; yoksa sonraki kur güncellemesi zammı silerdi
-            var yd = dolar is { } d ? Math.Max(1, (long)Math.Round(d * (100 + yuzde) / 100, MidpointRounding.AwayFromZero)) : (long?)null;
-            b.Execute("UPDATE Urun SET Fiyat = @f, DolarFiyat = @yd WHERE Id = @id", new { id, yd, f = yd is { } y ? TlFiyat(y, kdv, ayar) : Yeni(fiyat) }, t);
-            foreach (var (sid, sf) in b.Query<(long, long)>("SELECT Id, Fiyat FROM Secenek WHERE UrunId = @id", new { id }, t).ToList())
-                b.Execute("UPDATE Secenek SET Fiyat = @f WHERE Id = @sid", new { sid, f = Yeni(sf) }, t);
-            SecenekToplami(b, t, id);
+            b.Execute("UPDATE Urun SET Fiyat = @YeniFiyat, DolarFiyat = @YeniDolar WHERE Id = @Id", x, t);
+            foreach (var s in x.Secenekler) b.Execute("UPDATE Secenek SET Fiyat = @Yeni WHERE Id = @Id", s, t);
         }
+        b.Execute("INSERT INTO TopluFiyat(Ozet, Kim, Adet, Degisim, Zaman) VALUES(@ozet, @kim, @adet, @degisim, @z)", new { ozet, kim, adet = liste.Count, degisim = JsonSerializer.Serialize(liste), z = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, t);
+        b.Execute("DELETE FROM TopluFiyat WHERE Id <= (SELECT MAX(Id) FROM TopluFiyat) - 20", transaction: t);
         t.Commit();
         return liste.Count;
+    }
+
+    public List<TopluFiyatIslemi> TopluFiyatlar() { using var b = db.Ac(); return b.Query<TopluFiyatIslemi>("SELECT Id, Ozet, Kim, Adet, Zaman, GeriAlindi FROM TopluFiyat ORDER BY Id DESC LIMIT 10").ToList(); }
+
+    /// <summary>Geri alınmamış son toplu işlemi geri alır. Sonradan elle fiyatı değiştirilen ürüne dokunmaz. Sırası değilse null döner.</summary>
+    public (int Donen, int Kalan)? TopluFiyatGeriAl(long id, SiteAyari ayar)
+    {
+        using var b = db.Ac();
+        using var t = b.BeginTransaction();
+        var (son, json) = b.QueryFirstOrDefault<(long, string)>("SELECT Id, Degisim FROM TopluFiyat WHERE GeriAlindi = 0 ORDER BY Id DESC LIMIT 1", transaction: t);
+        if (son == 0 || son != id) return null;
+        var (donen, kalan) = (0, 0);
+        foreach (var x in JsonSerializer.Deserialize<List<FiyatDegisimi>>(json)!)
+        {
+            var oldu = false;
+            foreach (var s in x.Secenekler) oldu |= b.Execute("UPDATE Secenek SET Fiyat = @Eski WHERE Id = @Id AND Fiyat = @Yeni", s, t) > 0;
+            if (x.Dolar is { } d)
+            {
+                // Kur ya da kâr arada değişmiş olabilir: TL fiyatı bugünkü ayarla hesaplanır
+                if (b.ExecuteScalar<int?>("SELECT KdvOrani FROM Urun WHERE Id = @Id AND DolarFiyat = @YeniDolar", x, t) is { } kdv)
+                    oldu |= b.Execute("UPDATE Urun SET DolarFiyat = @d, Fiyat = @f WHERE Id = @Id", new { x.Id, d, f = TlFiyat(d, kdv, ayar) }, t) > 0;
+            }
+            else if (x.Secenekler.Count == 0) oldu = b.Execute("UPDATE Urun SET Fiyat = @Fiyat WHERE Id = @Id AND Fiyat = @YeniFiyat AND DolarFiyat IS NULL AND FiyatSor = 0", x, t) > 0;
+            SecenekToplami(b, t, x.Id);
+            if (oldu) donen++; else kalan++;
+        }
+        b.Execute("UPDATE TopluFiyat SET GeriAlindi = 1 WHERE Id = @id", new { id }, t);
+        t.Commit();
+        return (donen, kalan);
     }
 
     /// <summary>KDV hariç dolar liste fiyatından (sent) KDV dahil satış fiyatı (kuruş): kur, kâr oranı ve KDV uygulanır, tam liraya yuvarlanır.</summary>
@@ -226,3 +273,7 @@ public sealed class Katalog(Veritabani db)
         }
     }
 }
+
+public sealed record SecenekDegisimi(long Id, long Eski, long Yeni);
+public sealed record FiyatDegisimi(long Id, string Ad, long Fiyat, long? Dolar, long YeniFiyat, long? YeniDolar, List<SecenekDegisimi> Secenekler);
+public sealed class TopluFiyatIslemi { public long Id { get; set; } public string Ozet { get; set; } = ""; public string Kim { get; set; } = ""; public int Adet { get; set; } public long Zaman { get; set; } public bool GeriAlindi { get; set; } }

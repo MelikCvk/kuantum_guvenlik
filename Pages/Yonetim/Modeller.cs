@@ -42,6 +42,55 @@ public sealed class PanelOzetModel(AyarDeposu ayarlar, BankaDeposu bankalar, Ver
     }
 }
 
+/// <summary>Bütün ürünlere ya da bir kategoriye/markaya yüzdeyle indirim ve zam: önce önizleme, sonra uygulama; son işlem geri alınabilir.</summary>
+public sealed class FiyatlarModel(Katalog katalog, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
+{
+    [BindProperty(SupportsGet = true)] public string Yon { get; set; } = "indirim";
+    [BindProperty(SupportsGet = true)] public string? Yuzde { get; set; }
+    [BindProperty(SupportsGet = true)] public long? Kat { get; set; }
+    [BindProperty(SupportsGet = true)] public string? Marka { get; set; }
+    public List<FiyatDegisimi>? Onizleme { get; private set; }
+    public List<TopluFiyatIslemi> Islemler { get; private set; } = [];
+    public string? Hata { get; private set; }
+    public bool Zam => Yon == "zam";
+    /// <summary>"%67 indirim, IP Dome Kamera, Dahua"</summary>
+    public string Ozet { get; private set; } = "";
+
+    private decimal? Oran()
+    {
+        if (!decimal.TryParse((Yuzde ?? "").Replace('.', ',').Trim('%', ' '), NumberStyles.AllowDecimalPoint, Bicim.Tr, out var y) || y <= 0 || y > (Zam ? 500 : 95)) return null;
+        Ozet = string.Join(", ", new[] { $"%{y.ToString("0.##", Bicim.Tr)} {(Zam ? "zam" : "indirim")}", katalog.Kategoriler(true).Find(k => k.Id == Kat)?.Ad, Marka }.Where(x => !string.IsNullOrEmpty(x)));
+        return Zam ? y : -y;
+    }
+
+    public void OnGet()
+    {
+        Islemler = katalog.TopluFiyatlar();
+        if (Yuzde is null) return;
+        if (Oran() is { } y) Onizleme = katalog.TopluFiyatOnizle(Kat, Marka, y, ayarlar.Oku());
+        else Hata = Zam ? "Zam yüzdesi 0 ile 500 arasında olmalı." : "İndirim yüzdesi 0 ile 95 arasında olmalı.";
+    }
+
+    public IActionResult OnPost(long son)
+    {
+        if (Oran() is not { } y) { TempData["Hata"] = "Yüzdeyi kontrol edin."; return Redirect("/yonetim/fiyatlar"); }
+        switch (katalog.TopluFiyat(Kat, Marka, y, ayarlar.Oku(), Kim, Ozet, son))
+        {
+            case -1: TempData["Hata"] = "Bu işlem uygulanmadı, çünkü önizlemeden sonra başka bir toplu işlem yapıldı. Aşağıdaki son işlemlere bakın."; break;
+            case 0: TempData["Hata"] = "Fiyatı olan ürün bulunamadı."; break;
+            case var n: Kaydet($"Toplu fiyat: {Ozet}, {n} ürün", $"{n} ürünün fiyatı değişti: {Ozet}."); break;
+        }
+        return Redirect("/yonetim/fiyatlar");
+    }
+
+    public IActionResult OnPostGeri(long id)
+    {
+        if (katalog.TopluFiyatGeriAl(id, ayarlar.Oku()) is not { } g) TempData["Hata"] = "Bu işlem zaten geri alınmış ya da sırası değil.";
+        else Kaydet($"Toplu fiyat geri alındı: {g.Donen} ürün", $"{g.Donen} ürün önceki fiyatına döndü." + (g.Kalan > 0 ? $" Sonradan elle değiştirdiğiniz {g.Kalan} ürüne dokunulmadı." : ""));
+        return Redirect("/yonetim/fiyatlar");
+    }
+}
+
 public sealed class PanelUrunlerModel(Katalog katalog, AyarDeposu ayarlar, Veritabani db) : PanelModel(db)
 {
     [BindProperty(SupportsGet = true)] public string Ara { get; set; } = "";
@@ -101,14 +150,6 @@ public sealed class PanelUrunlerModel(Katalog katalog, AyarDeposu ayarlar, Verit
     }
 
     public IActionResult OnPostOrnekler() { Kaydet($"{katalog.OrnekleriSil()} örnek ürün silindi"); return Redirect("/yonetim/urunler"); }
-
-    public IActionResult OnPostFiyat(long? kat, string? marka, string yuzde)
-    {
-        if (!decimal.TryParse((yuzde ?? "").Replace('.', ',').Trim('%', ' '), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, Bicim.Tr, out var y) || y is < -90 or > 500 or 0)
-            TempData["Hata"] = "Yüzde -90 ile 500 arasında bir sayı olmalı.";
-        else Kaydet($"{katalog.TopluFiyat(kat, marka, y, ayarlar.Oku())} ürünün fiyatı %{y.ToString(Bicim.Tr)} değişti");
-        return Redirect("/yonetim/urunler");
-    }
 
     public IActionResult OnPostStok(long? kat, string? marka, int? stok)
     {

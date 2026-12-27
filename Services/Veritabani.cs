@@ -43,9 +43,12 @@ public sealed class Veritabani(VeriYollari yollar, TimeProvider zaman)
     {
         using var b = Ac();
         b.Execute("PRAGMA journal_mode = WAL");
-        for (var s = b.ExecuteScalar<int>("PRAGMA user_version"); s < Adimlar.Length; s++)
+        while (b.ExecuteScalar<int>("PRAGMA user_version") < Adimlar.Length)
         {
             using var t = b.BeginTransaction();
+            // Diğer adresin süreci bu adımı az önce uygulamış olabilir; sürümü kilit altında yeniden oku
+            var s = b.ExecuteScalar<int>("PRAGMA user_version", transaction: t);
+            if (s >= Adimlar.Length) break;
             b.Execute(Adimlar[s], transaction: t);
             b.Execute($"PRAGMA user_version = {s + 1}", transaction: t);
             t.Commit();
@@ -109,6 +112,9 @@ public sealed class Veritabani(VeriYollari yollar, TimeProvider zaman)
         CREATE TABLE Teklif(Id INTEGER PRIMARY KEY, No TEXT NOT NULL UNIQUE, Anahtar TEXT NOT NULL, Durum TEXT NOT NULL, AdSoyad TEXT NOT NULL, Unvan TEXT NOT NULL, Telefon TEXT NOT NULL, Eposta TEXT NOT NULL, Adres TEXT NOT NULL, Baslik TEXT NOT NULL,
             Kalemler TEXT NOT NULL, Iskonto INTEGER NOT NULL, Toplam INTEGER NOT NULL, Notlar TEXT NOT NULL, SonGun TEXT NOT NULL, TalepId INTEGER, Olusturma INTEGER NOT NULL, Yanit INTEGER);
         CREATE TABLE Abonelik(Uc TEXT PRIMARY KEY, P256dh TEXT NOT NULL, Auth TEXT NOT NULL, YoneticiId INTEGER REFERENCES Yonetici(Id) ON DELETE CASCADE, SiparisId INTEGER REFERENCES Siparis(Id) ON DELETE CASCADE, Olusturma INTEGER NOT NULL);
+        """,
+        """
+        CREATE TABLE TopluFiyat(Id INTEGER PRIMARY KEY AUTOINCREMENT, Ozet TEXT NOT NULL, Kim TEXT NOT NULL, Adet INTEGER NOT NULL, Degisim TEXT NOT NULL, Zaman INTEGER NOT NULL, GeriAlindi INTEGER NOT NULL DEFAULT 0);
         """,
     ];
 }

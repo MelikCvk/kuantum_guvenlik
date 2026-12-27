@@ -32,7 +32,7 @@
     }.Where(x => x.Sayi > 0 && Izin(x.Bolum)).ToList();
     var kisayollar = new (string Bolum, string Yol, string Ikon, string Ad)[]
     {
-        ("urunler", "/yonetim/urunler?hizli=true", "kutu", "Stok ve fiyat gir"), ("urun", "/yonetim/urun", "arti", "Yeni ürün"), ("teklif", "/yonetim/teklif", "dosya", "Teklif hazırla"),
+        ("urunler", "/yonetim/urunler?hizli=true", "kutu", "Stok ve fiyat gir"), ("fiyatlar", "/yonetim/fiyatlar", "kupon", "Toplu indirim ya da zam"), ("urun", "/yonetim/urun", "arti", "Yeni ürün"), ("teklif", "/yonetim/teklif", "dosya", "Teklif hazırla"),
         ("ayarlar", "/yonetim/ayarlar?bolum=Satış", "ayar", "Dolar kuru ve kâr"), ("takvim", "/yonetim/takvim", "takvim", "Takvim"),
     }.Where(x => Izin(x.Bolum)).Take(4);
     var gunler = Siparisler.GunlukSatis(14); var enCok = gunler.Max(g => g.Tutar); var zirve = gunler.FindIndex(g => g.Tutar == enCok);

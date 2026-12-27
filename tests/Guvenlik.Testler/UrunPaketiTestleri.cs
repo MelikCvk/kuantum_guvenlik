@@ -76,6 +76,36 @@ public class FiyatTestleri : IDisposable
     }
 
     [Fact]
+    public void Toplu_indirim_onizlemeyle_ayni_cift_uygulanmaz_ve_geri_alinir()
+    {
+        var d = Dolarli("A", 97_50); var tl = _o.Urun(1000_00); var elle = _o.Urun(500_00); var sec = _o.Urun(); var sor = _o.Urun(); sor.FiyatSor = true; _o.Katalog.Kaydet(sor, 5);
+        _o.Katalog.SecenekleriKaydet(sec.Id, [(new() { Ad = "2 MP", Fiyat = 900_00, Stok = 1 }, 0), (new() { Ad = "4 MP", Fiyat = 1500_00, Stok = 1 }, 0)]);
+        string Hal() => JsonSerializer.Serialize(new[] { d.Id, tl.Id, sec.Id, sor.Id }.Select(i => _o.Katalog.Bul(i)));
+        long F(long id) => _o.Katalog.Bul(id)!.Fiyat;
+        var once = Hal(); var on = _o.Katalog.TopluFiyatOnizle(null, "", -67, _o.Ayar); Assert.Equal(once, Hal()); Assert.Equal(4, on.Count);
+        Assert.Equal(4, _o.Katalog.TopluFiyat(null, "", -67, _o.Ayar, "x", "%67 indirim", 0));
+        Assert.All(on, x => Assert.Equal((x.YeniFiyat, x.YeniDolar), (F(x.Id), _o.Katalog.Bul(x.Id)!.DolarFiyat)));
+        Assert.Equal((330_00, 297_00, 32_18), (F(tl.Id), F(sec.Id), _o.Katalog.Bul(d.Id)!.DolarFiyat));
+        Assert.Equal(-1, _o.Katalog.TopluFiyat(null, "", -67, _o.Ayar, "x", "%67 indirim", 0)); Assert.Equal(330_00, F(tl.Id)); // çift dokunma
+
+        var islem = Assert.Single(_o.Katalog.TopluFiyatlar()); var e = _o.Katalog.Bul(elle.Id)!; e.Fiyat = 200_00; _o.Katalog.Kaydet(e, e.Stok);
+        Assert.Equal((3, 1), _o.Katalog.TopluFiyatGeriAl(islem.Id, _o.Ayar)); Assert.Equal((once, 200_00), (Hal(), F(elle.Id)));
+        Assert.Null(_o.Katalog.TopluFiyatGeriAl(islem.Id, _o.Ayar)); Assert.True(_o.Katalog.TopluFiyatlar()[0].GeriAlindi);
+        Assert.Equal(-1, _o.Katalog.TopluFiyat(null, "", -67, _o.Ayar, "x", "", 0)); Assert.Equal(once, Hal());
+    }
+
+    [Fact]
+    public void Toplu_islemler_sondan_basa_geri_alinir_kur_degisse_de_dogru_doner()
+    {
+        var d = Dolarli("A", 100_00); _o.Ayar.DolarKuru = 50_00;
+        _o.Katalog.TopluFiyat(null, "", -50, _o.Ayar); _o.Katalog.TopluFiyat(null, "", 20, _o.Ayar); var l = _o.Katalog.TopluFiyatlar();
+        Assert.Null(_o.Katalog.TopluFiyatGeriAl(l[1].Id, _o.Ayar)); Assert.Equal(60_00, _o.Katalog.Bul(d.Id)!.DolarFiyat);
+        _o.Ayar.DolarKuru = 60_00; _o.Katalog.KuruUygula(_o.Ayar);
+        Assert.Equal((1, 0), _o.Katalog.TopluFiyatGeriAl(l[0].Id, _o.Ayar)); Assert.Equal((1, 0), _o.Katalog.TopluFiyatGeriAl(l[1].Id, _o.Ayar));
+        Assert.Equal((100_00, 7200_00), (_o.Katalog.Bul(d.Id)!.DolarFiyat, _o.Katalog.Bul(d.Id)!.Fiyat));
+    }
+
+    [Fact]
     public void Toplu_stok_secenekli_urune_dokunmaz()
     {
         var a = _o.Urun(); var b = _o.Urun(); _o.Katalog.SecenekleriKaydet(b.Id, [(new() { Ad = "2 MP", Fiyat = 1000_00, Stok = 2 }, 0)]);

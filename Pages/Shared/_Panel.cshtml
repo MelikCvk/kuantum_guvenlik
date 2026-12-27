@@ -30,6 +30,7 @@
             @if (Izin("teklifler")) { <a href="/yonetim/teklifler" aria-current="@Etkin("/yonetim/teklif")">@Ikon.Al("dosya")<span>Teklifler</span></a> }
             @if (Izin("urunler")) { <p>Mağaza</p> }
             @if (Izin("urunler")) { <a href="/yonetim/urunler" aria-current="@Etkin("/yonetim/urun", "/yonetim/excel")">@Ikon.Al("kutu")<span>Ürünler</span></a> }
+            @if (Izin("fiyatlar")) { <a href="/yonetim/fiyatlar" aria-current="@Etkin("/yonetim/fiyatlar")">@Ikon.Al("kupon")<span>Toplu fiyat</span></a> }
             @if (Izin("kategoriler")) { <a href="/yonetim/kategoriler" aria-current="@Etkin("/yonetim/kategoriler")">@Ikon.Al("klasor")<span>Kategoriler</span></a> }
             @if (Izin("kuponlar")) { <a href="/yonetim/kuponlar" aria-current="@Etkin("/yonetim/kuponlar")">@Ikon.Al("kupon")<span>Kuponlar</span></a> }
             @if (Izin("kampanyalar")) { <a href="/yonetim/kampanyalar" aria-current="@Etkin("/yonetim/kampanyalar")">@Ikon.Al("kampanya")<span>Kampanyalar</span></a> }

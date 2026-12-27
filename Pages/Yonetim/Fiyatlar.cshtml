@@ -1,0 +1,30 @@
+@page
+@model FiyatlarModel
+@{
+    ViewData["Baslik"] = "Toplu fiyat"; ViewData["Geri"] = "urunler|Ürünler";
+    var o = Model.Onizleme; var sonIslem = Model.Islemler.Find(x => !x.GeriAlindi); var sonId = Model.Islemler.Count > 0 ? Model.Islemler[0].Id : 0;
+}
+<p>Bütün ürünlere ya da seçtiğiniz bir kategoriye tek seferde indirim veya zam yapın. Önce yeni fiyatları görürsünüz, siz onaylamadan hiçbir şey değişmez.</p>
+<form class="form kart dolu" action="/yonetim/fiyatlar#onizleme">
+    <fieldset><legend>Ne yapılsın?</legend><div class="secenekler"><label class="onay kutu"><input type="radio" name="yon" value="indirim" checked="@(!Model.Zam)">İndirim</label><label class="onay kutu"><input type="radio" name="yon" value="zam" checked="@Model.Zam">Zam</label></div></fieldset>
+    <div class="yan"><label>Yüzde (%)<input name="yuzde" value="@Model.Yuzde" inputmode="decimal" maxlength="7" placeholder="Örnek: 67" autocomplete="off" required></label><label>Kategori<select name="kat"><option value="">Bütün ürünler</option>@foreach (var x in Katalog.Kategoriler(true)) { <option value="@x.Id" selected="@(x.Id == Model.Kat)">@x.Ad</option> }</select></label><label>Marka<select name="marka"><option value="">Hepsi</option>@foreach (var m in Katalog.Markalar()) { <option selected="@(m == Model.Marka)">@m</option> }</select></label></div>
+    @if (Model.Hata is { } h) { <p class="uyari" role="alert">@h</p> }
+    <button class="dugme ikincil">Yeni fiyatları göster</button>
+</form>
+@if (o is { Count: 0 }) { <p class="uyari" role="alert">Bu seçimde fiyatı olan ürün yok.</p> }
+else if (o is not null)
+{
+    <section class="kart dolu" id="onizleme"><h2>@Model.Ozet</h2>
+        <p>@o.Count ürünün fiyatı değişecek. Birkaç örnek:</p>
+        <ul class="liste fiyat-satir">@foreach (var x in Enumerable.Range(0, Math.Min(5, o.Count)).Select(i => o[o.Count <= 5 ? i : i * (o.Count - 1) / 4])) { <li><span class="genisle"><b>@x.Ad</b><small>Şimdi @Bicim.Tl(x.Fiyat)</small></span><strong>@Bicim.Tl(x.YeniFiyat)</strong></li> }</ul>
+        @if (sonIslem is not null) { <p class="uyari">Son işleminiz: @sonIslem.Ozet. Bu işlem, onun değiştirdiği fiyatların üstüne uygulanır.</p> }
+        <form method="post" action="/yonetim/fiyatlar" asp-antiforgery="true"><input type="hidden" name="yon" value="@Model.Yon"><input type="hidden" name="yuzde" value="@Model.Yuzde"><input type="hidden" name="kat" value="@Model.Kat"><input type="hidden" name="marka" value="@Model.Marka"><input type="hidden" name="son" value="@sonId"><p class="dugmeler"><button class="dugme">@o.Count ürüne uygula</button><a class="dugme cizgili" href="/yonetim/fiyatlar">Vazgeç</a></p></form>
+        <p class="soluk">Fiyatı “sorunuz” olan ürünler, montaj ücretleri ve verilmiş siparişler değişmez.</p>
+    </section>
+}
+@if (Model.Islemler.Count > 0)
+{
+    <h2>Son işlemler</h2>
+    <ul class="liste fiyat-satir">@foreach (var x in Model.Islemler) { <li><span class="genisle"><b>@x.Ozet</b><small>@x.Adet ürün, @Saat.Yerel(x.Zaman).ToString("d MMMM HH:mm", Bicim.Tr), @x.Kim</small></span>@if (x.GeriAlindi) { <span class="soluk">Geri alındı</span> } else if (x == sonIslem) { <form method="post" action="/yonetim/fiyatlar?handler=Geri" asp-antiforgery="true" data-sor="@x.Ozet geri alınsın mı?"><input type="hidden" name="id" value="@x.Id"><button class="dugme cizgili">Geri al</button></form> }</li> }</ul>
+    <p class="soluk">Fiyatları eski hâline getirmek için ters yönde yüzde girmeyin, “Geri al”ı kullanın. Örneğin %50 indirimin karşılığı %100 zamdır.</p>
+}

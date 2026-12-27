@@ -39,7 +39,7 @@ public static class Roller
     private static readonly Dictionary<string, string[]> Yollar = new()
     {
         [Satis] = ["siparisler", "siparis", "talepler", "teklifler", "teklif", "takvim", "dosya"],
-        [Icerik] = ["urunler", "urun", "excel", "kategoriler", "kuponlar", "kampanyalar", "yazilar", "yazi", "sayfalar", "sayfa"],
+        [Icerik] = ["urunler", "urun", "fiyatlar", "excel", "kategoriler", "kuponlar", "kampanyalar", "yazilar", "yazi", "sayfalar", "sayfa"],
         [Teknisyen] = ["takvim", "dosya"],
     };
 

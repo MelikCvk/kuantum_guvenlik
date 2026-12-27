@@ -35,3 +35,4 @@
 .panel .yan{align-items:end}.panel h2:not(.kart h2,.gunler h2,.ozet h2){margin-top:28px}.kucuk-gorsel img{min-height:0;height:44px}.panel .dugmeler:has(+.form),.panel .dugmeler:has(+.liste){margin-top:0}
 .kart>summary,.is>summary{position:relative;padding-right:30px}.kart>summary::after,.is>summary::after{position:absolute;right:8px;top:50%;margin:-7px 0 0}.kart[open]>summary::after,.is[open]>summary::after{margin-top:-2px}
 .panel .secenekler{grid-template-columns:repeat(2,minmax(0,1fr))}.panel .secenekler .kutu{min-width:0;overflow-wrap:anywhere}
+.fiyat-satir>li{display:flex;align-items:center;gap:14px;padding:13px 16px}.fiyat-satir>li+li{border-top:1px solid var(--cizgi)}.fiyat-satir .genisle{flex:1;min-width:0;overflow-wrap:anywhere}.fiyat-satir small{display:block}.fiyat-satir strong{white-space:nowrap}#onizleme{scroll-margin-top:70px}
