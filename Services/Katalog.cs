@@ -256,8 +256,8 @@ public sealed class Katalog(Veritabani db)
         using var b = db.Ac();
         using var t = b.BeginTransaction();
         k.Slug = BosSlug(b, t, "Kategori", Bicim.Slug(k.Ad), k.Id);
-        b.Execute(k.Id == 0 ? "INSERT INTO Kategori(Ad, Slug, Aciklama, Ikon, Sira, Aktif) VALUES(@Ad, @Slug, @Aciklama, @Ikon, @Sira, @Aktif)"
-            : "UPDATE Kategori SET Ad=@Ad, Aciklama=@Aciklama, Ikon=@Ikon, Sira=@Sira, Aktif=@Aktif WHERE Id=@Id", k, t);
+        b.Execute(k.Id == 0 ? "INSERT INTO Kategori(Ad, Slug, Aciklama, SeoBaslik, Metin, Ikon, Sira, Aktif) VALUES(@Ad, @Slug, @Aciklama, @SeoBaslik, @Metin, @Ikon, @Sira, @Aktif)"
+            : "UPDATE Kategori SET Ad=@Ad, Aciklama=@Aciklama, SeoBaslik=@SeoBaslik, Metin=@Metin, Ikon=@Ikon, Sira=@Sira, Aktif=@Aktif WHERE Id=@Id", k, t);
         t.Commit();
     }
 

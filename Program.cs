@@ -81,6 +81,8 @@ app.Services.GetRequiredService<Veritabani>().Hazirla();
 Baslangic.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), TimeProvider.System);
 UrunPaketi.Ekle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>(), app.Services.GetRequiredService<VeriYollari>(), app.Services.GetRequiredService<AyarDeposu>().Oku());
 UrunPaketi.StokAc(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<Katalog>());
+Seo.MetinleriEkle(app.Services.GetRequiredService<Veritabani>());
+Seo.BolgeEkle(app.Services.GetRequiredService<Veritabani>(), app.Services.GetRequiredService<AyarDeposu>());
 app.Services.GetRequiredService<HesapDeposu>().KurulumKoduHazirla();
 
 if (!app.Environment.IsDevelopment())

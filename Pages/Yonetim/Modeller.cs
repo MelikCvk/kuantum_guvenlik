@@ -263,13 +263,15 @@ public sealed class KategorilerModel(Katalog katalog, Veritabani db) : PanelMode
     public static readonly IReadOnlyDictionary<string, string> Cizimler = new Dictionary<string, string> { ["kamera"] = "Bullet kamera", ["dome"] = "Dome kamera", ["wifi"] = "Wi-Fi kamera", ["bebek"] = "Bebek kamerası", ["solar"] = "Solar kamera", ["kayit"] = "Kayıt cihazı", ["paket"] = "Paket", ["ikili"] = "Dome ve bullet kamera", ["ptz"] = "Speed dome kamera", ["ozel"] = "Fisheye kamera", ["switch"] = "Switch", ["monitor"] = "Monitör", ["montaj"] = "Montaj braketi", ["sunucu"] = "Sunucu", ["alarm"] = "Alarm", ["gecis"] = "Geçiş kontrol", ["kablo"] = "Kablo" };
     public void OnGet() { }
 
-    public IActionResult OnPost(long id, string ad, string ikon, int sira, string aciklama, bool aktif)
+    public IActionResult OnPost(long id, string ad, string ikon, int sira, string aciklama, string seoBaslik, string metin, bool aktif)
     {
         ad = ad.Trim();
         if (ad.Length is < 2 or > 60 || !Cizimler.ContainsKey(ikon)) TempData["Hata"] = "Kategori adı 2-60 karakter olmalı.";
-        else { katalog.KategoriKaydet(new() { Id = id, Ad = ad, Ikon = ikon, Sira = sira, Aciklama = aciklama.Trim(), Aktif = aktif }); Kaydet($"Kategori kaydedildi: {ad}"); }
+        else { katalog.KategoriKaydet(new() { Id = id, Ad = ad, Ikon = ikon, Sira = sira, Aciklama = aciklama.Trim(), SeoBaslik = Kirp(seoBaslik, 65), Metin = Kirp(metin, 4000), Aktif = aktif }); Kaydet($"Kategori kaydedildi: {ad}"); }
         return RedirectToPage();
     }
+
+    private static string Kirp(string? s, int n) { s = (s ?? "").Trim(); return s.Length > n ? s[..n] : s; }
 
     public IActionResult OnPostSil(long id)
     {

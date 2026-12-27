@@ -1,9 +1,12 @@
 @page "/urunler"
 @model UrunlerModel
 @{
-    ViewData["Baslik"] = Model.Baslik;
-    ViewData["Aciklama"] = Model.Kategori?.Aciklama;
-    ViewData["Kanonik"] = Model.Kategori is { } kt ? "/kategori/" + kt.Slug : "/urunler";
+    var taban = Model.Kategori is { } kt ? "/kategori/" + kt.Slug : "/urunler"; var sayfaNo = Model.Sayfa > 1 ? ", sayfa " + Model.Sayfa : "";
+    // Arama ve süzgeç sonuçları Google'a kapalı: aynı ürünlerin yüzlerce kopyası oluşmasın. Sayfalar kendi adresiyle dizine girer.
+    var suzgecli = Request.Query.Any(q => q.Key != "sayfa" && q.Value != "") || Model.Sayfa > Math.Max(1, Model.SayfaSayisi);
+    ViewData["Baslik"] = (Model.Kategori is { } kb ? Seo.KategoriBaslik(kb) : Model.Ara.Trim().Length > 0 ? Model.Baslik : "Güvenlik Kamerası ve Alarm Ürünleri, Fiyatları") + sayfaNo;
+    ViewData["Aciklama"] = (Model.Kategori is { } ka ? Seo.KategoriAciklama(ka) : "IP kamera, HDCVI kamera, kayıt cihazı, alarm ve PoE switch modellerini fiyatlarıyla inceleyin. Havale ya da EFT ile sipariş verin.") + (sayfaNo.Length > 0 ? $" Sayfa {Model.Sayfa}." : "");
+    if (suzgecli) { ViewData["Gizli"] = true; } else { ViewData["Kanonik"] = taban + (Model.Sayfa > 1 ? "?sayfa=" + Model.Sayfa : ""); }
     string Adres(int s) => "?" + string.Join('&', Request.Query.Where(q => q.Key != "sayfa").Select(q => $"{q.Key}={Uri.EscapeDataString(q.Value.ToString())}").Append("sayfa=" + s));
 }
 <div class="kap bolum">
@@ -23,4 +26,6 @@
     @if (Model.Liste.Count == 0) { <div class="bos"><p>Bu seçimlere uyan ürün yok.</p><a class="dugme ikincil" href="/urunler">Bütün ürünlere bakın</a></div> }
     <div class="izgara">@foreach (var u in Model.Liste) { <partial name="_UrunKarti" model="u" /> }</div>
     @if (Model.SayfaSayisi > 1) { <nav class="sayfalar" aria-label="Sayfalar">@if (Model.Sayfa > 1) { <a href="@Adres(Model.Sayfa - 1)">Önceki</a> }<span>@Model.Sayfa / @Model.SayfaSayisi</span>@if (Model.Sayfa < Model.SayfaSayisi) { <a href="@Adres(Model.Sayfa + 1)">Sonraki</a> }</nav> }
+    @if (Model.Kategori is { Metin.Length: > 0 } km && Model.Sayfa == 1 && !suzgecli) { <section class="dar yazi bolum kategori-yazi">@Html.Raw(Bicim.Html(km.Metin))</section> }
 </div>
+@if (Model.Kategori is { } ky) { var kok = global::Adres.Kok(HttpContext, AyarDeposu.Oku()); @Seo.Veri(Seo.Yol(kok, ("Ürünler", "/urunler"), (ky.Ad, "/kategori/" + ky.Slug))) }

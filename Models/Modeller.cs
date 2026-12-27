@@ -8,6 +8,10 @@ public sealed class Kategori
     public string Ad { get; set; } = "";
     public string Slug { get; set; } = "";
     public string Aciklama { get; set; } = "";
+    /// <summary>Google başlığı; boşsa addan üretilir.</summary>
+    public string SeoBaslik { get; set; } = "";
+    /// <summary>Ürünlerin altında görünen yazı ("## Başlık", "- madde").</summary>
+    public string Metin { get; set; } = "";
     public string Ikon { get; set; } = "kamera";
     public int Sira { get; set; }
     public bool Aktif { get; set; } = true;

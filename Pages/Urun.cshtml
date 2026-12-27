@@ -2,7 +2,7 @@
 @model UrunModel
 @{
     var u = Model.Urun; var a = AyarDeposu.Oku(); var kok = Adres.Kok(HttpContext, a);
-    ViewData["Baslik"] = u.Ad; ViewData["Aciklama"] = u.KisaAciklama; ViewData["Kanonik"] = "/urun/" + u.Slug; ViewData["Gizli"] = u.Ornek;
+    ViewData["Baslik"] = Seo.UrunAdi(u); ViewData["Aciklama"] = Seo.UrunAciklama(u); ViewData["Kanonik"] = "/urun/" + u.Slug; ViewData["Gizli"] = u.Ornek;
     if (u.Kapak is not null) { ViewData["Gorsel"] = "/g/" + u.Kapak; }
     var wa = a.WhatsAppBaglantisi($"Merhaba, {u.Ad} hakkında bilgi almak istiyorum. {kok}/urun/{u.Slug}");
 }
@@ -10,7 +10,7 @@
     <nav class="iz" aria-label="Konum"><a href="/urunler">Ürünler</a> / <a href="/kategori/@u.KategoriSlug">@u.KategoriAd</a></nav>
     <div class="detay">
         <div class="galeri">
-            <div class="buyuk">@if (u.Kapak is { } g) { <img id="buyuk" src="/g/@g" alt="@u.Ad"> } else { <partial name="_Simge" model="u.Ikon" /> }</div>
+            <div class="buyuk">@if (u.Kapak is { } g) { <img id="buyuk" src="/g/@g" alt="@Seo.UrunAdi(u)" fetchpriority="high"> } else { <partial name="_Simge" model="u.Ikon" /> }</div>
             @if (u.GorselListesi.Length > 1) { <div class="kucukler">@foreach (var x in u.GorselListesi) { <button type="button" data-buyuk="/g/@x" aria-label="Fotoğrafı büyüt"><img src="/g/@x" alt="" loading="lazy"></button> }</div> }
         </div>
         <div>
@@ -50,10 +50,5 @@
     @if (u.Aciklama.Length > 0) { <section class="dar yazi"><h2>Açıklama</h2>@Html.Raw(Bicim.Html(u.Aciklama))</section> }
     @if (Model.Benzerler.Count > 0) { <section class="bolum"><h2>Benzer ürünler</h2><div class="izgara">@foreach (var x in Model.Benzerler) { <partial name="_UrunKarti" model="x" /> }</div></section> }
 </div>
-@if (!u.Ornek)
-{
-    <script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?> {
-        ["@context"] = "https://schema.org", ["@type"] = "Product", ["name"] = u.Ad, ["description"] = u.KisaAciklama, ["sku"] = u.StokKodu,
-        ["image"] = u.GorselListesi.Select(x => kok + "/g/" + x), ["brand"] = u.Marka.Length > 0 ? new Dictionary<string, string> { ["@type"] = "Brand", ["name"] = u.Marka } : null,
-        ["offers"] = u.FiyatSor ? null : new Dictionary<string, object> { ["@type"] = "Offer", ["priceCurrency"] = "TRY", ["price"] = (u.Fiyat / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), ["availability"] = "https://schema.org/" + (u.Stok > 0 ? "InStock" : "OutOfStock"), ["url"] = kok + "/urun/" + u.Slug } }))</script>
-}
+@Seo.Veri(Seo.Urun(u, kok))
+@Seo.Veri(Seo.Yol(kok, ("Ürünler", "/urunler"), (u.KategoriAd, "/kategori/" + u.KategoriSlug), (u.Ad, "/urun/" + u.Slug)))

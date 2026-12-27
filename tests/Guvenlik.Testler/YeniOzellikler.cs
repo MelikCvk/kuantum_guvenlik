@@ -228,3 +228,47 @@ public class BelgeTestleri : IDisposable
         d.NotEkle("siparis", s.Id, "bir", false); d.NotEkle("siparis", s.Id, "iki", false); Assert.Equal("bir\niki", _o.Siparisler.Bul(s.Id)!.IcNot);
     }
 }
+
+public class SeoTestleri : IDisposable
+{
+    private readonly Ortam _o = new();
+    public void Dispose() => _o.Dispose();
+
+    [Fact]
+    public void Urun_aciklamasi_markayi_ve_kodu_tasir_sinira_sigar_yarim_kalmaz()
+    {
+        var u = new Urun { Ad = "2 MP Dome Kamera IPC-X1", Marka = "Dahua", KisaAciklama = "30 m gece görüşü", Ozellikler = "Çözünürlük: 2 MP\nGece görüşü: 30 m\nKoruma sınıfı: IP67" };
+        Assert.Equal("Dahua 2 MP Dome Kamera IPC-X1. 30 m gece görüşü. Çözünürlük: 2 MP. Koruma sınıfı: IP67. Fiyatını görün, havale ya da EFT ile sipariş verin.", Seo.UrunAciklama(u));
+        u.KisaAciklama = string.Join(' ', Enumerable.Repeat("uzun", 80)); Assert.InRange(Seo.UrunAciklama(u).Length, 30, 158);
+        u.Marka = "ip"; Assert.Equal(u.Ad, Seo.UrunAdi(u));
+        Assert.Null(Seo.Urun(new() { FiyatSor = true }, "https://a.b"));
+    }
+
+    [Fact]
+    public void Kategori_metni_bir_kez_ve_yalniz_bos_olana_yazilir()
+    {
+        _o.Katalog.KategoriKaydet(new() { Ad = "IP Dome Kamera" }); _o.Katalog.KategoriKaydet(new() { Ad = "Sunucular", Metin = "Benim yazım" });
+        Kategori K(string s) => _o.Katalog.Kategoriler(true).Single(k => k.Slug == s);
+        Assert.Equal(1, Seo.MetinleriEkle(_o.Db)); Assert.Contains("PoE", K("ip-dome-kamera").Metin); Assert.Equal("Benim yazım", K("sunucular").Metin);
+        var k = K("ip-dome-kamera"); k.Metin = ""; _o.Katalog.KategoriKaydet(k); Assert.Equal(0, Seo.MetinleriEkle(_o.Db)); Assert.Equal("", K("ip-dome-kamera").Metin);
+    }
+
+    [Fact]
+    public void Bolge_yalniz_bosken_bir_kez_yazilir_ve_basliga_girer()
+    {
+        var ayarlar = new AyarDeposu(_o.Db, new EphemeralDataProtectionProvider());
+        Assert.True(Seo.BolgeEkle(_o.Db, ayarlar)); var a = ayarlar.Oku(); Assert.Equal("İstanbul", a.HizmetBolgesi);
+        a.SiteAdi = "Kuantum Güvenlik"; Assert.Equal("İstanbul Güvenlik Kamerası ve Alarm Sistemleri | Kuantum Güvenlik", Seo.AnaBaslik(a)); Assert.EndsWith("Hizmet bölgesi: İstanbul.", Seo.AnaAciklama(a));
+        a.HizmetBolgesi = ""; ayarlar.Yaz(a); Assert.False(Seo.BolgeEkle(_o.Db, ayarlar)); Assert.Equal("", ayarlar.Oku().HizmetBolgesi); Assert.EndsWith("bize bırakın.", Seo.AnaAciklama(a));
+        a.HizmetBolgesi = "Ankara ve ilçeleri"; Assert.StartsWith("Güvenlik", Seo.AnaBaslik(a));
+    }
+
+    [Fact]
+    public void Veri_etiketi_kacis_yapar_ve_adres_yoksa_yerel_isletme_demez()
+    {
+        var a = new SiteAyari { Adres = "", SiteAdi = "</script><b>" };
+        string M(SiteAyari x) { using var w = new StringWriter(); Seo.Veri(Seo.Firma(x, "https://a.b")).WriteTo(w, System.Text.Encodings.Web.HtmlEncoder.Default); return w.ToString(); }
+        Assert.StartsWith("<script type=\"application/ld+json\">", M(a)); Assert.DoesNotContain("<b>", M(a)); Assert.Contains("\"Organization\"", M(a)); Assert.DoesNotContain("LocalBusiness", M(a));
+        a.Adres = "Deneme Sokak 1"; Assert.Contains("LocalBusiness", M(a));
+    }
+}

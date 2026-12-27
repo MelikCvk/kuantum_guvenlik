@@ -1,11 +1,11 @@
 @page "/hizmet-talebi"
 @model HizmetModel
-@{ ViewData["Baslik"] = "Keşif, montaj ve servis"; var a = AyarDeposu.Oku(); }
+@{ var a = AyarDeposu.Oku(); ViewData["Baslik"] = Seo.Bolgeli(a, "Kamera Montajı, Keşif ve Servis"); ViewData["Kanonik"] = "/hizmet-talebi"; ViewData["Aciklama"] = Seo.Bolgeli(a, "güvenlik kamerası ve alarm montajı, arıza ve bakım için talep bırakın, sizi arayalım. Keşifte kamera yerlerini birlikte belirleriz."); }
 <div class="kap bolum @(Model.TalepNo is null ? "hizmet-sayfa" : "dar")">
     @if (Model.TalepNo is { } n) { <h1>Talebinizi aldık</h1><p>Talep numaranız <b>@n</b>. Sizi arayıp uygun zamanı birlikte belirleyeceğiz.</p><a class="dugme ikincil" href="/">Ana sayfaya dönün</a> }
     else
     {
-        <div class="yanbilgi"><h1>Keşif, montaj ve servis</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
+        <div class="yanbilgi"><h1>@Seo.Bolgeli(a, "kamera montajı, keşif ve servis")</h1><p>Kısaca anlatın, sizi arayalım.@(a.HizmetBolgesi.Length > 0 ? $" Hizmet bölgemiz: {a.HizmetBolgesi}." : "")</p>
             <img src="~/gorsel/kamera.webp" asp-append-version="true" alt="" width="560" height="420">
             <ol class="yapilis"><li>Formu doldurursunuz</li><li>Arayıp gün ve saati belirleriz</li><li>Yerinizi görür, kamera noktalarını ve fiyatı söyleriz</li></ol>
             @if (a.Telefon.Length > 0) { <p><a class="dugme cizgili" href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<span>Arayın</span></a></p> }</div>
@@ -22,3 +22,19 @@
         </form>
     }
 </div>
+@if (Model.TalepNo is null)
+{
+    <section class="kap dar yazi bolum hizmet-yazi">
+        <h2>@Seo.Bolgeli(a, "güvenlik kamerası montajı") nasıl yapılır?</h2>
+        <p>Önce yerinizi görürüz. Girişler, kasa, depo ve otopark gibi izlemek istediğiniz noktaları birlikte belirler, kamera sayısını ve kablo yolunu buna göre çıkarırız. Onayınızdan sonra kameraları takar, kayıt cihazını ayarlar ve telefonunuzdan nasıl izleyeceğinizi gösteririz.</p>
+        @if (a.Hizmetler.Trim().Length > 0) { <h2>Hangi işleri yapıyoruz?</h2><ul>@foreach (var (h, m) in SiteAyari.Satirlar(a.Hizmetler)) { <li><b>@h:</b> @m</li> }</ul> }
+        <h2>Montaj fiyatını ne belirler?</h2>
+        <ul><li>Kamera sayısı ve türü</li><li>Kablo mesafesi ve kablonun nereden geçeceği</li><li>Yükseklik, dış cephe ya da asma tavan gibi çalışma koşulları</li><li>Binada kullanılabilir eski kablo olup olmadığı</li></ul>
+        <p>Bu yüzden kesin fiyatı yerinizi gördükten sonra söyleriz.</p>
+        <h2>Keşiften önce ne hazırlamalısınız?</h2>
+        <p>Görmek istediğiniz noktaları not edin. Varsa mevcut kamera ve kayıt cihazının fotoğrafını forma ekleyin. İnternet modeminizin yerini bilmeniz de işi hızlandırır.</p>
+        <p>Ürünleri kendiniz seçmek isterseniz şu bölümlere bakın:</p>
+        <ul>@foreach (var k in Katalog.Kategoriler().Take(6)) { <li><a href="/kategori/@k.Slug">@k.Ad</a></li> }</ul>
+    </section>
+    @Seo.Veri(Seo.Hizmet(a, Adres.Kok(HttpContext, a)))
+}

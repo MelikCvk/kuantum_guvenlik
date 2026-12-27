@@ -1,8 +1,9 @@
 @{
     var a = AyarDeposu.Oku();
     var baslik = ViewData["Baslik"] as string;
-    var tam = baslik is null ? (a.SeoBaslik.Length > 0 ? a.SeoBaslik : a.SiteAdi) : $"{baslik} | {a.SiteAdi}";
-    var aciklama = ViewData["Aciklama"] as string ?? a.SeoAciklama;
+    var tam = baslik is null ? (a.SiteAdi) : Seo.Baslik(baslik, a.SiteAdi);
+    if (ViewData["Kanonik"] as string == "/") { tam = Seo.AnaBaslik(a); }
+    var aciklama = ViewData["Aciklama"] as string ?? Seo.AnaAciklama(a);
     var kok = Adres.Kok(Context, a);
     var adet = SepetCerezi.Oku(Context).Sum(k => k.Adet);
     var wa = a.WhatsAppBaglantisi("Merhaba, bilgi almak istiyorum.");
@@ -19,9 +20,10 @@
     <title>@tam</title>
     @if (aciklama.Length > 0) { <meta name="description" content="@aciklama"> }
     <meta name="theme-color" content="@a.AnaRenk">
-    <meta property="og:title" content="@tam"><meta property="og:type" content="website"><meta property="og:site_name" content="@a.SiteAdi">
+    <meta property="og:title" content="@tam"><meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:site_name" content="@a.SiteAdi">@if (aciklama.Length > 0) { <meta property="og:description" content="@aciklama"> }
+    <meta name="twitter:card" content="summary_large_image">
     <meta property="og:image" content="@(kok)@(ViewData["Gorsel"] as string ?? "/gorsel/paylasim.jpg")">
-    @if (ViewData["Kanonik"] is string kan) { <link rel="canonical" href="@(kok)@kan"> }
+    @if (ViewData["Kanonik"] is string kan) { <link rel="canonical" href="@(kok)@kan"><meta property="og:url" content="@(kok)@kan"> }
     @if (ViewData["Gizli"] is true) { <meta name="robots" content="noindex"> }
     @if (a.GoogleKodu.Length > 0) { <meta name="google-site-verification" content="@a.GoogleKodu"> }
     <link rel="manifest" href="/uygulama.webmanifest">

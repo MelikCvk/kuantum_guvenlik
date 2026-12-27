@@ -1,5 +1,5 @@
 @page "/iletisim"
-@{ ViewData["Baslik"] = "İletişim"; ViewData["Kanonik"] = "/iletisim"; var a = AyarDeposu.Oku(); }
+@{ ViewData["Baslik"] = "İletişim"; ViewData["Aciklama"] = AyarDeposu.Oku().SiteAdi + " telefon, WhatsApp ve e-posta bilgileri. Kamera ve alarm sistemi fiyatı, keşif, montaj ve servis için bize ulaşın."; ViewData["Kanonik"] = "/iletisim"; var a = AyarDeposu.Oku(); }
 <div class="kap bolum dar"><h1>İletişim</h1>
     <div class="hizli">@if (a.Telefon.Length > 0) { <a href="tel:@a.Telefon.Replace(" ", "")" data-numara="@a.Telefon">@Ikon.Al("telefon")<b>Arayın</b><span>Numarayı açın</span></a> } @if (a.WhatsAppBaglantisi("Merhaba, bilgi almak istiyorum.") is { } hw) { <a href="@hw" rel="noopener">@Ikon.Al("sohbet")<b>WhatsApp</b>Mesaj yazın</a> } <a href="/hizmet-talebi">@Ikon.Al("kesif")<b>Keşif isteyin</b>Sizi arayalım</a></div>
     <table class="ozellik">

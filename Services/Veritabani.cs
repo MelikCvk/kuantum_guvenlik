@@ -116,5 +116,9 @@ public sealed class Veritabani(VeriYollari yollar, TimeProvider zaman)
         """
         CREATE TABLE TopluFiyat(Id INTEGER PRIMARY KEY AUTOINCREMENT, Ozet TEXT NOT NULL, Kim TEXT NOT NULL, Adet INTEGER NOT NULL, Degisim TEXT NOT NULL, Zaman INTEGER NOT NULL, GeriAlindi INTEGER NOT NULL DEFAULT 0);
         """,
+        """
+        ALTER TABLE Kategori ADD COLUMN SeoBaslik TEXT NOT NULL DEFAULT '';
+        ALTER TABLE Kategori ADD COLUMN Metin TEXT NOT NULL DEFAULT '';
+        """,
     ];
 }
